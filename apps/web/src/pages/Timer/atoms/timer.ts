@@ -1,9 +1,4 @@
-import {
-	derivedAtom,
-	isFunction,
-	modalMachineAtom,
-	tag,
-} from '@prncss-xyz/react-utils'
+import { modalMachineAtom, modifyAtom, tag } from '@prncss-xyz/react-utils'
 
 import { timeAtom } from './time'
 
@@ -30,12 +25,8 @@ export const [timerAtom, timerEvents] = modalMachineAtom<
 	},
 })
 
-export const runningAtom = derivedAtom(
+export const runningAtom = modifyAtom(
 	(read) => read(timerAtom).type === 'running',
-	(read, write, update: boolean | ((running: boolean) => boolean)) => {
-		const next = isFunction(update)
-			? update(read(timerAtom).type === 'running')
-			: update
-		write(next ? timerEvents.start : timerEvents.stop)
-	},
+	(_read, write, running) =>
+		write(running ? timerEvents.start : timerEvents.stop),
 )
