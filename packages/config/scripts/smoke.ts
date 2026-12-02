@@ -253,7 +253,9 @@ void test('the published tarball exposes only the two entry points', () => {
 	])
 	assert.deepEqual(
 		published.files.filter(
-			({ path }) => path !== 'package.json' && !path.startsWith('dist/'),
+			({ path }) =>
+				!/^(package\.json|README(\..+)?|LICEN[CS]E(\..+)?)$/i.test(path) &&
+				!path.startsWith('dist/'),
 		),
 		[],
 	)
