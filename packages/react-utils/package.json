@@ -2,6 +2,11 @@
 	"name": "@prncss-xyz/react-utils",
 	"version": "0.0.0",
 	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/prncss-xyz/utils-mono.git",
+		"directory": "packages/react-utils"
+	},
 	"files": [
 		"dist"
 	],
@@ -20,6 +25,7 @@
 		"tsc": "vp run vp:tsc",
 		"check": "vp check",
 		"prepublishOnly": "vp run build",
+		"release": "bumpp --commit 'chore(react-utils): release %s' --tag '@prncss-xyz/react-utils@%s'",
 		"storybook": "storybook dev",
 		"build-storybook": "storybook build",
 		"mutate": "stryker run && node scripts/mutation-report.mjs reports/mutation/mutation.json --out reports/mutation/report.md"
@@ -37,6 +43,7 @@
 		"@types/react-dom": "catalog:",
 		"@vitejs/plugin-react": "catalog:",
 		"@vitest/browser-playwright": "catalog:",
+		"bumpp": "catalog:",
 		"fast-check": "catalog:",
 		"oxc-transform-react": "catalog:",
 		"react": "catalog:",

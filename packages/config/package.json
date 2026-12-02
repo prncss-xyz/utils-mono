@@ -2,6 +2,11 @@
 	"name": "@prncss-xyz/config",
 	"version": "0.0.0",
 	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/prncss-xyz/utils-mono.git",
+		"directory": "packages/config"
+	},
 	"files": [
 		"dist"
 	],
