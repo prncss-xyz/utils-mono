@@ -9,6 +9,9 @@ export default {
 			entry: ['index.html!'],
 			project: ['src/**/*.{ts,tsx,css}!'],
 		},
+		'packages/config': {
+			entry: ['src/oxfmt.ts!', 'src/oxlint.ts!', 'scripts/**!'],
+		},
 		'packages/react-utils': {
 			entry: [
 				'src/index.ts!',
@@ -26,5 +29,5 @@ export default {
 		css: (text: string) => [...text.matchAll(/(?<=@)import[^;]+/g)].join('\n'),
 	},
 	ignoreBinaries: ['typos'],
-	ignoreDependencies: ['@commitlint/cli', 'bumpp'],
+	ignoreDependencies: ['@commitlint/cli'],
 } satisfies KnipConfig

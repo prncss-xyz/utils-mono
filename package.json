@@ -31,6 +31,7 @@
 		"@vitest/coverage-v8": "catalog:",
 		"knip": "catalog:",
 		"sherif": "catalog:",
+		"tsrs": "catalog:",
 		"typescript": "catalog:",
 		"vite-plus": "catalog:"
 	},

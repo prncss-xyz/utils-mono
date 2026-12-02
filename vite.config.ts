@@ -25,6 +25,7 @@ export default defineConfig({
 					'vp:test:changed',
 					'knip',
 					'build',
+					'smoke',
 				],
 			},
 			ci: {
@@ -37,7 +38,12 @@ export default defineConfig({
 					'vp:test',
 					'knip',
 					'build',
+					'smoke',
 				],
+			},
+			smoke: {
+				command: 'node --test packages/config/scripts/smoke.ts',
+				dependsOn: ['build'],
 			},
 			'vp:test': {
 				command: 'vp test',

@@ -1,0 +1,329 @@
+import assert from 'node:assert/strict'
+import { execFileSync, spawnSync } from 'node:child_process'
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	writeFileSync,
+} from 'node:fs'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { after, before, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+
+import type { ConfigManifest } from '../src/manifest.ts'
+
+type PublishedManifest = ConfigManifest & {
+	dependencies?: Record<string, string>
+	exports: Record<string, string>
+}
+
+type PackResult = {
+	filename: string
+	files: { path: string }[]
+}
+
+type Diagnostic = {
+	code: string
+	filename: string
+}
+
+const packageDir = fileURLToPath(new URL('..', import.meta.url))
+const work = realpathSync(mkdtempSync(join(tmpdir(), 'config-smoke-')))
+const consumer = join(work, 'consumer')
+const tsrsCalls = join(work, 'tsrs-calls')
+
+const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, 'utf8'))
+
+const writeFiles = (dir: string, files: Record<string, string>) => {
+	for (const [path, content] of Object.entries(files)) {
+		mkdirSync(dirname(join(dir, path)), { recursive: true })
+		writeFileSync(join(dir, path), content)
+	}
+}
+
+const pack = (dir: string): PackResult =>
+	JSON.parse(
+		execFileSync(
+			'pnpm',
+			['pack', '--json', '--pack-destination', join(work, 'tarballs')],
+			{ cwd: dir, encoding: 'utf8' },
+		),
+	)
+
+const devVersion = (name: string) =>
+	readJson<{ version: string }>(
+		join(packageDir, 'node_modules', name, 'package.json'),
+	).version
+
+const tsrsBinary = () => {
+	const tsrsDir = realpathSync(join(consumer, 'node_modules', 'tsrs'))
+	const { optionalDependencies } = readJson<{
+		optionalDependencies: Record<string, string>
+	}>(join(tsrsDir, 'package.json'))
+	const platforms = Object.keys(optionalDependencies)
+		.map((name) => join(dirname(tsrsDir), name))
+		.filter((dir) => existsSync(dir))
+	assert.equal(platforms.length, 1)
+	return join(platforms[0]!, 'tsrs')
+}
+
+const extractPublished = (tarball: string) => {
+	const extracted = join(work, 'extracted')
+	mkdirSync(extracted)
+	execFileSync('tar', ['-xzf', tarball, '-C', extracted])
+	return join(extracted, 'package')
+}
+
+const packFixturePlugin = () => {
+	writeFiles(join(work, 'fixture-plugin'), {
+		'package.json': JSON.stringify({
+			name: 'oxlint-plugin-fixture',
+			version: '0.0.0',
+			type: 'module',
+			exports: './index.js',
+		}),
+		'index.js': `export default {
+	meta: { name: 'fixture' },
+	rules: {
+		'no-marker': {
+			create: (context) => ({
+				Identifier(node) {
+					if (node.name === 'FIXTURE_MARKER') {
+						context.report({ node, message: 'fixture marker' })
+					}
+				},
+			}),
+		},
+	},
+}
+`,
+	})
+	return pack(join(work, 'fixture-plugin')).filename
+}
+
+const packTestOnly = (
+	packageRoot: string,
+	manifest: PublishedManifest,
+	pluginTarball: string,
+) => {
+	const testManifest: PublishedManifest = {
+		...manifest,
+		dependencies: {
+			...manifest.dependencies,
+			'oxlint-plugin-fixture': `file:${pluginTarball}`,
+		},
+		oxlintJsPlugins: { fixture: 'oxlint-plugin-fixture' },
+	}
+	writeFileSync(join(packageRoot, 'package.json'), JSON.stringify(testManifest))
+	return pack(packageRoot).filename
+}
+
+const writeConsumer = (configTarball: string) => {
+	writeFiles(consumer, {
+		'package.json': JSON.stringify({
+			name: 'consumer',
+			private: true,
+			type: 'module',
+			devDependencies: {
+				'@prncss-xyz/config': `file:${configTarball}`,
+				oxfmt: devVersion('oxfmt'),
+				oxlint: devVersion('oxlint'),
+				tsrs: devVersion('tsrs'),
+			},
+		}),
+		'pnpm-workspace.yaml': [
+			'hoist: false',
+			'publicHoistPattern: []',
+			'autoInstallPeers: false',
+			'strictPeerDependencies: true',
+			'',
+		].join('\n'),
+		'oxlint.config.ts': `import shared, { ignorePatterns } from '@prncss-xyz/config/oxlint'
+
+export default {
+	extends: [shared],
+	ignorePatterns,
+	plugins: [],
+	rules: { 'fixture/no-marker': 'error' },
+}
+`,
+		'oxfmt.config.ts': `import shared from '@prncss-xyz/config/oxfmt'
+
+export default { ...shared }
+`,
+		'tsconfig.json': JSON.stringify({
+			compilerOptions: {
+				module: 'ESNext',
+				moduleResolution: 'bundler',
+				strict: true,
+				target: 'ES2022',
+			},
+			include: ['src', 'scripts'],
+		}),
+		'src/index.ts': `export async function load(): Promise<number> {
+	return 1
+}
+
+export function run() {
+	debugger
+	console.log('run')
+	load()
+	return FIXTURE_MARKER
+}
+
+declare const FIXTURE_MARKER: number
+`,
+		'src/ignored.gen.ts': 'debugger\n',
+		'scripts/log.ts': 'debugger\nconsole.log(1)\nexport {}\n',
+		'fmt/sample.ts': 'export function sample() {\n  return "x";\n}\n',
+	})
+}
+
+const installConsumer = () => {
+	execFileSync('pnpm', ['install', '--no-frozen-lockfile'], {
+		cwd: consumer,
+		encoding: 'utf8',
+	})
+}
+
+const lintConsumer = (): Diagnostic[] => {
+	writeFileSync(
+		join(work, 'tsrs-wrapper'),
+		`#!/bin/sh\necho "$@" >> '${tsrsCalls}'\nexec '${tsrsBinary()}' "$@"\n`,
+	)
+	chmodSync(join(work, 'tsrs-wrapper'), 0o755)
+	const lint = spawnSync(
+		join(consumer, 'node_modules', '.bin', 'oxlint'),
+		['--format', 'json', 'src', 'scripts'],
+		{
+			cwd: consumer,
+			encoding: 'utf8',
+			env: { ...process.env, TSRS_BINARY: join(work, 'tsrs-wrapper') },
+		},
+	)
+	assert.equal(lint.stderr, '')
+	assert.ok(lint.stdout.startsWith('{'), lint.stdout)
+	return JSON.parse(lint.stdout).diagnostics
+}
+
+let published: PackResult
+let publishedManifest: PublishedManifest
+let lintDiagnostics: Diagnostic[]
+
+before(() => {
+	published = pack(packageDir)
+	const packageRoot = extractPublished(published.filename)
+	publishedManifest = readJson<PublishedManifest>(
+		join(packageRoot, 'package.json'),
+	)
+	writeConsumer(
+		packTestOnly(packageRoot, publishedManifest, packFixturePlugin()),
+	)
+	installConsumer()
+	lintDiagnostics = lintConsumer()
+})
+
+after(() => {
+	rmSync(work, { recursive: true, force: true })
+})
+
+const assertFired = (expected: string) => {
+	const fired = lintDiagnostics.map(
+		({ code, filename }) => `${filename} ${code}`,
+	)
+	assert.ok(fired.includes(expected), `${expected} not in: ${fired.join(', ')}`)
+}
+
+const assertNotInstalledForConsumer = (name: string) => {
+	const require = createRequire(join(consumer, 'package.json'))
+	assert.throws(() => require.resolve(name), { code: 'MODULE_NOT_FOUND' })
+}
+
+void test('the published tarball exposes only the two entry points', () => {
+	assert.deepEqual(Object.keys(publishedManifest.exports).sort(), [
+		'./oxfmt',
+		'./oxlint',
+		'./package.json',
+	])
+	assert.deepEqual(
+		published.files.filter(
+			({ path }) => path !== 'package.json' && !path.startsWith('dist/'),
+		),
+		[],
+	)
+	assert.equal(publishedManifest.oxlintJsPlugins, undefined)
+})
+
+void test('the consumer loads the installed tarball, not the workspace', () => {
+	const installed = realpathSync(
+		join(consumer, 'node_modules', '@prncss-xyz', 'config'),
+	)
+	assert.ok(installed.startsWith(join(consumer, 'node_modules', '.pnpm')))
+	const loaded = execFileSync(
+		process.execPath,
+		[
+			'--input-type=module',
+			'-e',
+			`const [lint, fmt] = await Promise.all([import('@prncss-xyz/config/oxlint'), import('@prncss-xyz/config/oxfmt')])
+process.stdout.write(JSON.stringify([lint.ignorePatterns, typeof lint.default.rules, fmt.default.useTabs]))`,
+		],
+		{ cwd: consumer, encoding: 'utf8' },
+	)
+	assert.equal(loaded, '[[".*","**/*.gen.*"],"object",true]')
+})
+
+void test('config dependencies resolve without hoisting', () => {
+	assertNotInstalledForConsumer('oxlint-plugin-fixture')
+	assert.equal(
+		existsSync(join(consumer, 'node_modules', '.pnpm', 'node_modules')),
+		false,
+	)
+})
+
+void test('a shared rule fires and shared ignore patterns apply', () => {
+	assertFired('src/index.ts eslint(no-debugger)')
+	assert.equal(
+		lintDiagnostics.some(({ filename }) => filename === 'src/ignored.gen.ts'),
+		false,
+	)
+})
+
+void test('the shared no-console override exempts scripts', () => {
+	assertFired('src/index.ts eslint(no-console)')
+	assertFired('scripts/log.ts eslint(no-debugger)')
+	assert.equal(
+		lintDiagnostics.some(
+			({ code, filename }) =>
+				`${filename} ${code}` === 'scripts/log.ts eslint(no-console)',
+		),
+		false,
+	)
+})
+
+void test('a rule from a plugin that only the config depends on fires', () => {
+	assertFired('src/index.ts fixture(no-marker)')
+})
+
+void test('type-aware linting runs on tsrs', () => {
+	assertNotInstalledForConsumer('oxlint-tsgolint')
+	assertFired('src/index.ts typescript(no-floating-promises)')
+	assert.equal(readFileSync(tsrsCalls, 'utf8'), '--lint headless\n')
+})
+
+void test('the shared format applies', () => {
+	execFileSync(
+		join(consumer, 'node_modules', '.bin', 'oxfmt'),
+		['fmt/sample.ts'],
+		{ cwd: consumer },
+	)
+	assert.equal(
+		readFileSync(join(consumer, 'fmt', 'sample.ts'), 'utf8'),
+		"export function sample() {\n\treturn 'x'\n}\n",
+	)
+})

@@ -1,0 +1,38 @@
+{
+	"name": "@prncss-xyz/config",
+	"version": "0.0.0",
+	"license": "MIT",
+	"files": [
+		"dist"
+	],
+	"type": "module",
+	"exports": {
+		"./oxfmt": "./dist/oxfmt.mjs",
+		"./oxlint": "./dist/oxlint.mjs",
+		"./package.json": "./package.json"
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"scripts": {
+		"build": "vp pack",
+		"dev": "vp pack --watch",
+		"tsc": "tsc --noEmit",
+		"prepublishOnly": "vp run build",
+		"release": "bumpp --commit 'chore(config): release %s' --tag '@prncss-xyz/config@%s'"
+	},
+	"devDependencies": {
+		"@types/node": "catalog:",
+		"bumpp": "catalog:",
+		"oxfmt": "catalog:",
+		"oxlint": "catalog:",
+		"tsrs": "catalog:",
+		"typescript": "catalog:",
+		"vite-plus": "catalog:"
+	},
+	"peerDependencies": {
+		"oxfmt": "^0.79.0",
+		"oxlint": "^1.94.0",
+		"tsrs": ">=7.1.0-beta.tsrs4"
+	}
+}
