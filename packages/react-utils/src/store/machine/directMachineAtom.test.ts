@@ -42,7 +42,9 @@ describe('directMachineAtom', () => {
 	})
 
 	it('supports custom result and factory options', async () => {
-		const factory = <T>(value: T) => primitiveAtom(value)
+		function factory<T>(value: T) {
+			return primitiveAtom(value)
+		}
 		const [machine, events] = directMachineAtom(
 			{ count: 0 },
 			{

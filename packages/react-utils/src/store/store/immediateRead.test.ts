@@ -23,8 +23,8 @@ function diamond(
 	source: AtomSymbol<number, any>,
 	evaluated: (name: string) => void = () => {},
 ) {
-	const node = (name: string, getter: (read: Read) => number) =>
-		derivedAtom(
+	function node(name: string, getter: (read: Read) => number) {
+		return derivedAtom(
 			(read) => {
 				evaluated(name)
 				return getter(read)
@@ -32,18 +32,21 @@ function diamond(
 			null,
 			{ name },
 		)
+	}
 	const base = node('base', (read) => read(source) * 10)
 	const left = node('left', (read) => read(base) + 1)
 	const right = node('right', (read) => read(base) + read(base))
 	return node('top', (read) => read(left) + read(right) + read(base))
 }
 
-const eachDiamondNode = (evaluations: number) => ({
-	base: evaluations,
-	left: evaluations,
-	right: evaluations,
-	top: evaluations,
-})
+function eachDiamondNode(evaluations: number) {
+	return {
+		base: evaluations,
+		left: evaluations,
+		right: evaluations,
+		top: evaluations,
+	}
+}
 
 describe('immediate reads', () => {
 	it.each([
@@ -209,13 +212,14 @@ describe('immediate reads', () => {
 
 	it('links a dependency a read adds to a subscribed atom at once and defers mounting it and releasing the dropped one to the flush', async () => {
 		const events: string[] = []
-		const resource = (name: string, initial: number) =>
-			primitiveAtom(initial, {
+		function resource(name: string, initial: number) {
+			return primitiveAtom(initial, {
 				onMount: () => {
 					events.push(`${name} mount`)
 					return () => events.push(`${name} unmount`)
 				},
 			})
+		}
 		const selectSecond = primitiveAtom(false)
 		const first = resource('first', 1)
 		const second = resource('second', 10)

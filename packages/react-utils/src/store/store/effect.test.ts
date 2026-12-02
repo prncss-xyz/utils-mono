@@ -10,10 +10,11 @@ import {
 	type MountEffect,
 	type Read,
 } from '.'
+import { noop } from '../../functions'
 import { flush } from './flush'
 import { createStore, flushMicrotask, inspect } from './utils.testing'
 
-const manualStore = () => {
+function manualStore() {
 	const store = createStore()
 	const state = inspect(store)
 	state.scheduleFlush = () => {}
@@ -91,7 +92,7 @@ describe('effect atoms', () => {
 		)
 		const first = createStore([[source, 2]])
 		const second = createStore([[source, 3]])
-		let unmount = () => {}
+		let unmount = noop
 		effect.body(first.peek, first.send, (child) => {
 			unmount = second.mountEffect(child)
 		})
@@ -216,20 +217,22 @@ describe('effect atoms', () => {
 	it('cleans up before reversing old children and releases dropped direct reads after the body and its children', async () => {
 		const events: string[] = []
 		const flag = primitiveAtom(true)
-		const resource = (name: string) =>
-			primitiveAtom(1, {
+		function resource(name: string) {
+			return primitiveAtom(1, {
 				onMount: () => {
 					events.push(`mount ${name}`)
 					return () => events.push(`unmount ${name}`)
 				},
 			})
+		}
 		const first = resource('first')
 		const second = resource('second')
-		const child = (name: string) =>
-			effectAtom(() => {
+		function child(name: string) {
+			return effectAtom(() => {
 				events.push(`child ${name}`)
 				return () => events.push(`release ${name}`)
 			})
+		}
 		const a = child('a')
 		const b = child('b')
 		const effect = effectAtom(
@@ -270,11 +273,12 @@ describe('effect atoms', () => {
 
 	it('releases onMount children in reverse order before the owner cleanup', async () => {
 		const events: string[] = []
-		const child = (name: string) =>
-			effectAtom(() => {
+		function child(name: string) {
+			return effectAtom(() => {
 				events.push(name)
 				return () => events.push(`~${name}`)
 			})
+		}
 		const firstChild = child('a')
 		const owner = primitiveAtom(0, {
 			onMount: (_read, _write, mountEffect) => {
@@ -359,7 +363,7 @@ describe('effect atoms', () => {
 		async (kind) => {
 			let captured: MountEffect = () => {}
 			const child = effectAtom(() => {})
-			const body = (_read: Read, _write: unknown, mountEffect: MountEffect) => {
+			function body(_read: Read, _write: unknown, mountEffect: MountEffect) {
 				captured = mountEffect
 				return () => expect(() => mountEffect(child)).toThrow('synchronously')
 			}
@@ -688,7 +692,7 @@ describe('effect atoms', () => {
 	})
 
 	it('disposes a setup released during its own body', async () => {
-		let unmount = () => {}
+		let unmount = noop
 		const cleanup = vi.fn()
 		const store = createStore()
 		unmount = store.mountEffect(
@@ -723,7 +727,7 @@ describe('effect atoms', () => {
 	it('retains the new run cleanup when the old body releases and remounts itself', async () => {
 		const store = createStore()
 		const cleanups: ReturnType<typeof vi.fn>[] = []
-		let unmount = () => {}
+		let unmount = noop
 		let reenter = true
 		const effect: EffectAtom = effectAtom(() => {
 			if (reenter) {

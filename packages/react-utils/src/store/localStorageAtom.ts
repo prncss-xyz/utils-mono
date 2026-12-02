@@ -22,14 +22,16 @@ export function localStorageAtom<T>(
 	parse: (value: string | null) => T,
 	serialize: (value: T) => string = (value: any) => value,
 ): AtomSymbol<T, [Update<T>]> {
-	const getSnapshot = () => {
+	function getSnapshot() {
 		if (typeof window === 'undefined') return null
 		return localStorage.getItem(key)
 	}
 	const raw = primitiveAtom<string | null>(getSnapshot, {
 		onMount: (_read, write) => {
 			if (typeof window === 'undefined') return
-			const sync = () => write(raw, getSnapshot())
+			function sync() {
+				return write(raw, getSnapshot())
+			}
 			window.addEventListener('storage', sync)
 			window.addEventListener('local-storage-update', sync)
 			sync()

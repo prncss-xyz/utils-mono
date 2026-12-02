@@ -107,8 +107,9 @@ export function chain<Args extends unknown[]>(
 
 export { consumerCount, mountedDependencyCount }
 
-export const ownerCount = (instance: Instance<any>) =>
-	[...owners(instance)].length
+export function ownerCount(instance: Instance<any>) {
+	return [...owners(instance)].length
+}
 
 /** A state whose wiring is inert, for unit tests of registry and graph primitives. */
 export function createStubState(): StoreState {
@@ -123,21 +124,25 @@ export type Value<A> = A extends fc.Arbitrary<infer V> ? V : never
 
 export { flushMicrotask } from '../../utils.testing'
 
-export const internalInstance = <S, Args extends unknown[]>(
+export function internalInstance<S, Args extends unknown[]>(
 	store: Store,
 	symbol: AtomSymbol<S, Args> | EffectAtom,
-) => {
+) {
 	const instance = inspect(store).instances.get(symbol as AtomSymbol<any, any>)
 	isoAssert(instance)
 	return instance
 }
 
-export const mountedSubCount = <S, Args extends unknown[]>(
+export function mountedSubCount<S, Args extends unknown[]>(
 	store: Store,
 	symbol: AtomSymbol<S, Args>,
-) => consumerCount(internalInstance(store, symbol))
+) {
+	return consumerCount(internalInstance(store, symbol))
+}
 
-export const mountCount = <S, Args extends unknown[]>(
+export function mountCount<S, Args extends unknown[]>(
 	store: Store,
 	symbol: AtomSymbol<S, Args> | EffectAtom,
-) => internalInstance(store, symbol).mountCount
+) {
+	return internalInstance(store, symbol).mountCount
+}

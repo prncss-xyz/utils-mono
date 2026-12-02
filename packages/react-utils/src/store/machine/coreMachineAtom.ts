@@ -68,18 +68,14 @@ export function coreMachineAtom<E, S, R = S>(
 	const factory: (value: S) => AtomSymbol<S, any> =
 		opts?.factory ?? primitiveAtom
 	const state = factory(fromInit(init))
-	const advance = (
-		event: Tags<E> | Reset,
-		last: S,
-		read: Read,
-		write: Write,
-	) => {
+	function advance(event: Tags<E> | Reset, last: S, read: Read, write: Write) {
 		const next = transition(event, last, read, write)
 		return isReset(next) ? fromInit(init) : next
 	}
-	const dispatch = (read: Read, write: Write, event: Tags<E> | Reset) =>
-		write(state, advance(event, read(state), read, write))
-	const preview = (event: Tags<E>, read: Read) => {
+	function dispatch(read: Read, write: Write, event: Tags<E> | Reset) {
+		return write(state, advance(event, read(state), read, write))
+	}
+	function preview(event: Tags<E>, read: Read) {
 		const last = read(state)
 		let dirty = false
 		const markDirty: Write = () => {
@@ -98,7 +94,7 @@ export function coreMachineAtom<E, S, R = S>(
 						let initialized = false
 						let active = true
 						let cleanup: void | (() => void)
-						const clean = () => {
+						function clean() {
 							const previous = cleanup
 							cleanup = undefined
 							previous?.()
@@ -125,12 +121,14 @@ export function coreMachineAtom<E, S, R = S>(
 				: undefined,
 		},
 	)
-	const eventAtom = (type: string) => {
-		const toEvent = (payload: unknown) => tag(type, payload) as Tags<E>
-		const previewFamily = <V>(
+	function eventAtom(type: string) {
+		function toEvent(payload: unknown) {
+			return tag(type, payload) as Tags<E>
+		}
+		function previewFamily<V>(
 			project: (p: ReturnType<typeof preview>, read: Read) => V,
-		) =>
-			atomFamily<V, unknown, []>(
+		) {
+			return atomFamily<V, unknown, []>(
 				(payload) =>
 					derivedAtom(
 						(read) => project(preview(toEvent(payload), read), read),
@@ -138,6 +136,7 @@ export function coreMachineAtom<E, S, R = S>(
 					),
 				{ TTL: TRANSIENT },
 			)
+		}
 		return Object.assign(
 			derivedAtom(null, (read, write, payload?: unknown) =>
 				dispatch(read, write, toEvent(payload)),

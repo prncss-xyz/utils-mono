@@ -168,11 +168,11 @@ export function focusAtom<Source, Event>(
 ): FocusAtom<never, null | undefined>
 export function focusAtom(sourceAtom: any, opts: any): any {
 	const { getter, setter, modifier, remover } = opts
-	const project = (source: any) => {
+	function project(source: any) {
 		isoAssert(getter)
 		return source == null ? source : getter(source)
 	}
-	const eventFor = (source: any, update: any) => {
+	function eventFor(source: any, update: any) {
 		if (update == null) {
 			isoAssert(remover)
 			return remover(source)

@@ -78,7 +78,7 @@ it('matches a reference evaluation across random derived graphs', async () => {
 				)
 			}
 			const expected = [...graph.primitives]
-			const reference = (index: number): number => {
+			function reference(index: number): number {
 				if (index < primitives.length) return expected[index]!
 				const { a, b, c, modulus } = graph.derived[index - primitives.length]!
 				return reference(a) % modulus === 0
@@ -87,7 +87,9 @@ it('matches a reference evaluation across random derived graphs', async () => {
 			}
 			const unsubscribes: (() => void)[] = []
 			const steps: string[] = []
-			const report = (label: string) => `${label}\nsteps:\n${steps.join('\n')}`
+			function report(label: string) {
+				return `${label}\nsteps:\n${steps.join('\n')}`
+			}
 			try {
 				for (const [position, operation] of operations.entries()) {
 					const step = `step ${position} ${JSON.stringify(operation)}`

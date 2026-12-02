@@ -15,17 +15,18 @@ const STATUSES = [
 const SURVIVORS = new Set(['Survived', 'NoCoverage'])
 
 // Stryker columns are 1-based, with an exclusive end.
-const sourceAt = (source, location) => {
+function sourceAt(source, location) {
 	const line = source.split('\n')[location.start.line - 1] ?? ''
 	return location.start.line === location.end.line
 		? line.slice(location.start.column - 1, location.end.column - 1)
 		: line.slice(location.start.column - 1)
 }
 
-const code = (text) =>
-	`\`${text.replaceAll('`', '\\`').replaceAll('|', '\\|')}\``
+function code(text) {
+	return `\`${text.replaceAll('`', '\\`').replaceAll('|', '\\|')}\``
+}
 
-export const renderReport = (report) => {
+export function renderReport(report) {
 	const counts = Object.fromEntries(STATUSES.map((status) => [status, 0]))
 	const survivors = []
 	for (const [path, file] of Object.entries(report.files)) {
@@ -81,7 +82,7 @@ const isMain =
 
 if (isMain) {
 	const args = process.argv.slice(2)
-	const option = (name) => {
+	function option(name) {
 		const index = args.indexOf(name)
 		return index === -1 ? undefined : args[index + 1]
 	}

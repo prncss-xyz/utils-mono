@@ -11,7 +11,7 @@ describe('createCommands', () => {
 	})
 
 	it('rejects a then command at the type level', () => {
-		const checkTypes = () => {
+		function checkTypes() {
 			// @ts-expect-error then is reserved and cannot be a command
 			createCommands<{ then: () => void }>()
 		}

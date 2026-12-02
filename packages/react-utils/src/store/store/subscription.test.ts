@@ -51,7 +51,7 @@ const modeConfigs = {
 type Mode = keyof typeof modeConfigs
 const modes = Object.keys(modeConfigs) as Mode[]
 
-const setup = (mode: Mode, atom: AtomSymbol<number, never>) => {
+function setup(mode: Mode, atom: AtomSymbol<number, never>) {
 	const config: ModeConfig = modeConfigs[mode]
 	const store = createStore()
 	const family = atomFamily(() => ({ ...atom }), { TTL: config.TTL ?? 0 })
@@ -115,21 +115,25 @@ async function run(
 	const events: string[] = []
 	const live = new Set<string>()
 	const violations: string[] = []
-	const resource = (name: string, requires: string[], forbids: string[]) => ({
-		start: () => {
-			events.push(`${name} start`)
-			if (live.has(name)) violations.push(`${name} started twice`)
-			for (const other of requires)
-				if (!live.has(other)) violations.push(`${name} started before ${other}`)
-			live.add(name)
-		},
-		stop: () => {
-			events.push(`${name} stop`)
-			if (!live.delete(name)) violations.push(`${name} stopped twice`)
-			for (const other of forbids)
-				if (live.has(other)) violations.push(`${name} stopped before ${other}`)
-		},
-	})
+	function resource(name: string, requires: string[], forbids: string[]) {
+		return {
+			start: () => {
+				events.push(`${name} start`)
+				if (live.has(name)) violations.push(`${name} started twice`)
+				for (const other of requires)
+					if (!live.has(other))
+						violations.push(`${name} started before ${other}`)
+				live.add(name)
+			},
+			stop: () => {
+				events.push(`${name} stop`)
+				if (!live.delete(name)) violations.push(`${name} stopped twice`)
+				for (const other of forbids)
+					if (live.has(other))
+						violations.push(`${name} stopped before ${other}`)
+			},
+		}
+	}
 	const sourceMount = resource('source mount', [], ['consumer mount', 'effect'])
 	const consumerMount = resource('consumer mount', ['source mount'], ['effect'])
 	const effect = resource('effect', ['consumer mount'], [])
@@ -155,8 +159,9 @@ async function run(
 	const expected: number[] = []
 	const disposers: (() => void)[] = []
 	const history: string[] = []
-	const report = (label: string) =>
-		`${label}\nsteps:\n${history.join('\n')}\nevents:\n${events.join('\n')}`
+	function report(label: string) {
+		return `${label}\nsteps:\n${history.join('\n')}\nevents:\n${events.join('\n')}`
+	}
 	const model: {
 		registration: Registration
 		callback: number
@@ -170,7 +175,7 @@ async function run(
 		calls.push(id)
 		for (const step of script) applyReal(step)
 	})
-	const applyReal = (step: Action) => {
+	function applyReal(step: Action) {
 		if (step.type === 'subscribe') {
 			disposers.push(
 				(step.other ? subscribeOther : target.subscribe)(
@@ -181,7 +186,7 @@ async function run(
 		}
 		if (disposers.length > 0) disposers[step.handle % disposers.length]!()
 	}
-	const applyModel = (step: Action) => {
+	function applyModel(step: Action) {
 		if (step.type === 'subscribe') {
 			let registration = registrations.get(step.callback)
 			if (!registration) {
@@ -236,7 +241,7 @@ async function run(
 				applyModel(step)
 		}
 	}
-	const disposeAll = () => {
+	function disposeAll() {
 		for (const dispose of disposers) dispose()
 	}
 	disposeAll()
@@ -466,7 +471,9 @@ describe('value-change delivery', () => {
 			const watched = derivedAtom((read) => read(source))
 			const store = createStore()
 			const calls: string[] = []
-			const callback = () => calls.push('watched')
+			function callback() {
+				return calls.push('watched')
+			}
 			let unsubscribeWatched = store.subscribe(watched, callback)
 			resource.onMount = () => () => {
 				unsubscribeWatched()

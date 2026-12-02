@@ -38,30 +38,34 @@ const work = realpathSync(mkdtempSync(join(tmpdir(), 'config-smoke-')))
 const consumer = join(work, 'consumer')
 const tsrsCalls = join(work, 'tsrs-calls')
 
-const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, 'utf8'))
+function readJson<T>(path: string): T {
+	return JSON.parse(readFileSync(path, 'utf8'))
+}
 
-const writeFiles = (dir: string, files: Record<string, string>) => {
+function writeFiles(dir: string, files: Record<string, string>) {
 	for (const [path, content] of Object.entries(files)) {
 		mkdirSync(dirname(join(dir, path)), { recursive: true })
 		writeFileSync(join(dir, path), content)
 	}
 }
 
-const pack = (dir: string): PackResult =>
-	JSON.parse(
+function pack(dir: string): PackResult {
+	return JSON.parse(
 		execFileSync(
 			'pnpm',
 			['pack', '--json', '--pack-destination', join(work, 'tarballs')],
 			{ cwd: dir, encoding: 'utf8' },
 		),
 	)
+}
 
-const devVersion = (name: string) =>
-	readJson<{ version: string }>(
+function devVersion(name: string) {
+	return readJson<{ version: string }>(
 		join(packageDir, 'node_modules', name, 'package.json'),
 	).version
+}
 
-const tsrsBinary = () => {
+function tsrsBinary() {
 	const tsrsDir = realpathSync(join(consumer, 'node_modules', 'tsrs'))
 	const { optionalDependencies } = readJson<{
 		optionalDependencies: Record<string, string>
@@ -73,14 +77,14 @@ const tsrsBinary = () => {
 	return join(platforms[0]!, 'tsrs')
 }
 
-const extractPublished = (tarball: string) => {
+function extractPublished(tarball: string) {
 	const extracted = join(work, 'extracted')
 	mkdirSync(extracted)
 	execFileSync('tar', ['-xzf', tarball, '-C', extracted])
 	return join(extracted, 'package')
 }
 
-const packFixturePlugin = () => {
+function packFixturePlugin() {
 	writeFiles(join(work, 'fixture-plugin'), {
 		'package.json': JSON.stringify({
 			name: 'oxlint-plugin-fixture',
@@ -107,11 +111,11 @@ const packFixturePlugin = () => {
 	return pack(join(work, 'fixture-plugin')).filename
 }
 
-const packTestOnly = (
+function packTestOnly(
 	packageRoot: string,
 	manifest: PublishedManifest,
 	pluginTarball: string,
-) => {
+) {
 	const testManifest: PublishedManifest = {
 		...manifest,
 		dependencies: {
@@ -124,10 +128,14 @@ const packTestOnly = (
 	return pack(packageRoot).filename
 }
 
-const reactSource = `declare function useState(initial: number): number
+const componentSource = `import * as stylex from '@stylexjs/stylex'
+
+declare function useState(initial: number): number
 declare function createElement(type: string, props: object): unknown
 
 export const element = createElement('div', { children: 'x' })
+
+export const styles = stylex.create({ root: { colr: 'red' } })
 
 export function useMaybe(enabled: boolean) {
 	if (enabled) {
@@ -137,7 +145,7 @@ export function useMaybe(enabled: boolean) {
 }
 `
 
-const writeConsumer = (configTarball: string) => {
+function writeConsumer(configTarball: string) {
 	writeFiles(consumer, {
 		'package.json': JSON.stringify({
 			name: 'consumer',
@@ -194,9 +202,11 @@ export function run() {
 
 declare const FIXTURE_MARKER: number
 `,
-		'src/hooks.ts': reactSource,
-		'src/view.tsx': `${reactSource}
-export const View = () => <img src="x" />
+		'src/hooks.ts': componentSource,
+		'src/view.tsx': `${componentSource}
+export function View() {
+	return <img src="x" />
+}
 `,
 		'src/ignored.gen.ts': 'debugger\n',
 		'scripts/log.ts': 'debugger\nconsole.log(1)\nexport {}\n',
@@ -204,14 +214,14 @@ export const View = () => <img src="x" />
 	})
 }
 
-const installConsumer = () => {
+function installConsumer() {
 	execFileSync('pnpm', ['install', '--no-frozen-lockfile'], {
 		cwd: consumer,
 		encoding: 'utf8',
 	})
 }
 
-const lintConsumer = (): Diagnostic[] => {
+function lintConsumer(): Diagnostic[] {
 	writeFileSync(
 		join(work, 'tsrs-wrapper'),
 		`#!/bin/sh\necho "$@" >> '${tsrsCalls}'\nexec '${tsrsBinary()}' "$@"\n`,
@@ -252,14 +262,14 @@ after(() => {
 	rmSync(work, { recursive: true, force: true })
 })
 
-const assertFired = (expected: string) => {
+function assertFired(expected: string) {
 	const fired = lintDiagnostics.map(
 		({ code, filename }) => `${filename} ${code}`,
 	)
 	assert.ok(fired.includes(expected), `${expected} not in: ${fired.join(', ')}`)
 }
 
-const assertNotInstalledForConsumer = (name: string) => {
+function assertNotInstalledForConsumer(name: string) {
 	const require = createRequire(join(consumer, 'package.json'))
 	assert.throws(() => require.resolve(name), { code: 'MODULE_NOT_FOUND' })
 }
@@ -303,6 +313,7 @@ process.stdout.write(JSON.stringify([lint.ignorePatterns, typeof lint.default.ru
 
 void test('config dependencies resolve without hoisting', () => {
 	assertNotInstalledForConsumer('oxlint-plugin-fixture')
+	assertNotInstalledForConsumer('@stylexjs/eslint-plugin')
 	assert.equal(
 		existsSync(join(consumer, 'node_modules', '.pnpm', 'node_modules')),
 		false,
@@ -334,9 +345,10 @@ void test('the React hooks rules apply to TS files', () => {
 	assertFired('src/view.tsx react-hooks(rules-of-hooks)')
 })
 
-void test('the other React rules apply only to JSX and TSX files', () => {
+void test('the jsx-a11y, other React and StyleX rules apply only to JSX and TSX files', () => {
 	assertFired('src/view.tsx jsx-a11y(alt-text)')
 	assertFired('src/view.tsx react(no-children-prop)')
+	assertFired('src/view.tsx stylex(valid-styles)')
 	assert.deepEqual(
 		lintDiagnostics
 			.filter(({ filename }) => filename === 'src/hooks.ts')

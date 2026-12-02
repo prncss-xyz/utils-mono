@@ -92,14 +92,14 @@ describe('setter argument tuples', () => {
 
 	it('preserves omitted optional arguments, explicit undefined, and rest arguments', () => {
 		const calls: unknown[][] = []
-		const optionalSetter = (
+		function optionalSetter(
 			_read: Read,
 			_write: Write,
 			...args: [value?: number]
-		) => {
+		) {
 			calls.push(args)
 		}
-		const zeroSetter = (_read: Read, _write: Write, ...args: []) => {
+		function zeroSetter(_read: Read, _write: Write, ...args: []) {
 			calls.push(args)
 		}
 		const optional = derivedAtom(null, optionalSetter)
@@ -142,7 +142,7 @@ describe('setter argument tuples', () => {
 
 	it('hydrates raw and helper entries with zero, multiple, and optional arguments', () => {
 		const calls: unknown[][] = []
-		const zeroSetter = (_read: Read, _write: Write, ...args: []) => {
+		function zeroSetter(_read: Read, _write: Write, ...args: []) {
 			calls.push(args)
 		}
 		const zero = derivedAtom(null, zeroSetter)
@@ -153,12 +153,14 @@ describe('setter argument tuples', () => {
 			derivedAtom(null, zeroSetter),
 		)
 		const count = primitiveAtom(0)
-		const updateSetter = (
+		function updateSetter(
 			read: Read,
 			write: Write,
 			amount: number,
 			multiplier: number,
-		) => write(count, read(count) + amount * multiplier)
+		) {
+			return write(count, read(count) + amount * multiplier)
+		}
 		const update = derivedAtom(null, updateSetter)
 		const family = atomFamily((_key: string) => derivedAtom(null, updateSetter))
 		const entries = [
@@ -236,13 +238,15 @@ describe('setter argument tuples', () => {
 
 	it('infers tuple types and rejects invalid calls across the public API', () => {
 		const count = primitiveAtom(0)
-		const updateGetter = (read: Read) => read(count)
-		const updateSetter = (
+		function updateGetter(read: Read) {
+			return read(count)
+		}
+		function updateSetter(
 			_read: Read,
 			_write: Write,
 			_n: number,
 			_label: string,
-		) => {}
+		) {}
 		const update = derivedAtom(updateGetter, updateSetter)
 		const explicit = derivedAtom<number, [n: number]>(
 			() => 0,
@@ -253,7 +257,7 @@ describe('setter argument tuples', () => {
 		const writeOnly = derivedAtom(null, (_read, _write, _n: number) => {})
 		const readOnly = derivedAtom(() => 0)
 		const focused = focusAtom(readOnly, { getter: (n) => String(n) })
-		const zeroSetter = () => {}
+		function zeroSetter() {}
 		const zero = derivedAtom(null, zeroSetter)
 		const family = atomFamily((_key: string) =>
 			derivedAtom(updateGetter, updateSetter),
@@ -283,7 +287,7 @@ describe('setter argument tuples', () => {
 		expectTypeOf([hydrate(update, 1, 'a'), hydrate(zero)]).toExtend<Hydrate>()
 
 		// These calls are checked by tsc, never executed.
-		const checkTypes = (write: Write, read: Read) => {
+		function checkTypes(write: Write, read: Read) {
 			StoreProvider({ children: null })
 			StoreProvider({
 				children: null,

@@ -202,7 +202,9 @@ for (const { name, setup } of workloads) {
 		})
 		const empty = await baseline
 		const result = await bytesPerIteration(setup())
-		const bytes = (value: number, base: number) => Math.round(value - base)
+		function bytes(value: number, base: number) {
+			return Math.round(value - base)
+		}
 		console.log(
 			`${name.padEnd(nameWidth)} median ${bytes(result.median, empty.median)}  min ${bytes(result.min, empty.median)}  max ${bytes(result.max, empty.median)}  (empty iteration ${Math.round(empty.median)})`,
 		)

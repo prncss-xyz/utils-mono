@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { derivedAtom, effectAtom, primitiveAtom } from '.'
+import { noop } from '../../functions'
 import {
 	chain,
 	countOperations,
@@ -14,15 +15,20 @@ import {
 	type OperationCounts,
 } from './utils.testing'
 
-const flushMicrotask = () => Promise.resolve()
+function flushMicrotask() {
+	return Promise.resolve()
+}
 
-const counts = (overrides: Partial<OperationCounts>): OperationCounts => ({
-	...createOperationCounts(),
-	...overrides,
-})
+function counts(overrides: Partial<OperationCounts>): OperationCounts {
+	return {
+		...createOperationCounts(),
+		...overrides,
+	}
+}
 
-const named = (instrumentation: Instrumentation) =>
-	Object.fromEntries(instrumentation.byName)
+function named(instrumentation: Instrumentation) {
+	return Object.fromEntries(instrumentation.byName)
+}
 
 describe('operation counts', () => {
 	it('counts nothing until enabled and stops when disabled', async () => {
@@ -270,7 +276,7 @@ describe('operation counts', () => {
 
 	it('counts a mount cleanup returned after the last subscription is dropped', async () => {
 		const source = primitiveAtom(0)
-		let unsubscribe = () => {}
+		let unsubscribe = noop
 		const mounted = derivedAtom((read) => read(source), null, {
 			name: 'mounted',
 			onMount: () => {
@@ -290,7 +296,7 @@ describe('operation counts', () => {
 
 	it('counts an effect cleanup returned after the effect is unmounted', async () => {
 		const source = primitiveAtom(0)
-		let unmount = () => {}
+		let unmount = noop
 		const effect = effectAtom((read) => {
 			read(source)
 			unmount()

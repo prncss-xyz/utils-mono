@@ -142,7 +142,7 @@ function hasQueuedWork(state: StoreState, instance: Instance<any>) {
 
 function ownsEffect(owner: Instance<any>, effect: Instance<any>) {
 	const visited = new Set<Instance<any>>()
-	const visit = (current: Instance<any>): boolean => {
+	function visit(current: Instance<any>): boolean {
 		if (current === owner) return true
 		if (visited.has(current)) return false
 		visited.add(current)

@@ -164,7 +164,7 @@ type Context = {
 /** The setters under test: the same logic runs against the store and the model. */
 function runSetter(spec: SetterSpec, context: Context, argument: number) {
 	const { read, send, trace } = context
-	const observe = (node: number) => {
+	function observe(node: number) {
 		const value = read(node)
 		trace.push(`read n${node}=${value}`)
 		return value
@@ -236,27 +236,29 @@ async function run(
 		)
 	const realTrace: string[] = []
 	const setters: AtomSymbol<never, [number]>[] = []
-	const realContext = (read: Read, write: Write): Context => ({
-		read: (node) => read(nodes[node]!),
-		send: (action) => {
-			if (action.type === 'setter')
-				return write(setters[action.index]!, action.argument)
-			const atom = primitives[action.index]!
-			const { event } = action
-			switch (event.type) {
-				case 'value':
-					return write(atom, event.value)
-				case 'update':
-					return write(atom, (value) => {
-						realTrace.push(`update n${action.index} from ${value}`)
-						return value + event.delta
-					})
-				case 'reset':
-					return write(atom, RESET)
-			}
-		},
-		trace: realTrace,
-	})
+	function realContext(read: Read, write: Write): Context {
+		return {
+			read: (node) => read(nodes[node]!),
+			send: (action) => {
+				if (action.type === 'setter')
+					return write(setters[action.index]!, action.argument)
+				const atom = primitives[action.index]!
+				const { event } = action
+				switch (event.type) {
+					case 'value':
+						return write(atom, event.value)
+					case 'update':
+						return write(atom, (value) => {
+							realTrace.push(`update n${action.index} from ${value}`)
+							return value + event.delta
+						})
+					case 'reset':
+						return write(atom, RESET)
+				}
+			},
+			trace: realTrace,
+		}
+	}
 	for (const spec of graph.setters)
 		setters.push(
 			derivedAtom<never, [number]>(null, (read, write, argument) =>
@@ -267,7 +269,7 @@ async function run(
 	const current = [...graph.initial]
 	const baselines = [...graph.initial]
 	const changes = new Set<number>()
-	const assign = (index: number, value: number) => {
+	function assign(index: number, value: number) {
 		if (Object.is(value, current[index])) return
 		current[index] = value
 		changes.add(index)
@@ -303,8 +305,10 @@ async function run(
 		dispose: () => void
 	}[] = []
 	const history: string[] = []
-	const report = (label: string) => `${label}\n${history.join('\n')}`
-	const checkCurrent = (step: string) => {
+	function report(label: string) {
+		return `${label}\n${history.join('\n')}`
+	}
+	function checkCurrent(step: string) {
 		for (const [node, atom] of nodes.entries())
 			expect(store.peek(atom), report(`${step}: peek n${node}`)).toBe(
 				readerValue(graph, node, (index) => current[index]!),

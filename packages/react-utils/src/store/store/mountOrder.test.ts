@@ -8,37 +8,45 @@ import {
 	type EffectAtom,
 	type Read,
 } from '.'
+import { noop } from '../../functions'
 import { createStore, flushMicrotask, mountCount } from './utils.testing'
 
 describe('mount order within a flush', () => {
-	const logUnmount = (events: string[], name: string) => ({
-		onMount: () => () => {
-			events.push(name)
-		},
-	})
-	const logMountCycle = (events: string[]) => ({
-		onMount: () => {
-			events.push('mount')
-			return () => events.push('unmount')
-		},
-	})
-	const mountWriter = <T>(
+	function logUnmount(events: string[], name: string) {
+		return {
+			onMount: () => () => {
+				events.push(name)
+			},
+		}
+	}
+	function logMountCycle(events: string[]) {
+		return {
+			onMount: () => {
+				events.push('mount')
+				return () => events.push('unmount')
+			},
+		}
+	}
+	function mountWriter<T>(
 		target: ReturnType<typeof primitiveAtom<T>>,
 		value: T,
-	) =>
-		primitiveAtom(0, {
+	) {
+		return primitiveAtom(0, {
 			onMount: (_read, write) => {
 				write(target, value)
 			},
 		})
+	}
 
 	describe('transitive', () => {
-		const logMount = (order: string[], name: string) => ({
-			onMount: () => {
-				order.push(name)
-			},
-		})
-		const fixture = (order: string[]) => {
+		function logMount(order: string[], name: string) {
+			return {
+				onMount: () => {
+					order.push(name)
+				},
+			}
+		}
+		function fixture(order: string[]) {
 			const flag = primitiveAtom(false)
 			const sw = primitiveAtom(false)
 			const e = primitiveAtom(1, logMount(order, 'E'))
@@ -257,8 +265,8 @@ describe('mount order within a flush', () => {
 		it('keeps a node mounted when user code releases and retains it again during its own walk', async () => {
 			const order: string[] = []
 			const sw = primitiveAtom(false)
-			let unsubscribeN = () => {}
-			let unsubscribeP = () => {}
+			let unsubscribeN = noop
+			let unsubscribeP = noop
 			let tornDown = false
 			const store = createStore()
 			const d = primitiveAtom(1, {
@@ -294,7 +302,7 @@ describe('mount order within a flush', () => {
 
 		it('mounts the parent after a sibling released and retained again without a write', async () => {
 			const order: string[] = []
-			let unsubscribeR = () => {}
+			let unsubscribeR = noop
 			let tornDown = false
 			const store = createStore()
 			const w = primitiveAtom(1, {
@@ -351,9 +359,7 @@ describe('mount order within a flush', () => {
 	})
 
 	describe('release bookkeeping', () => {
-		const diamond = <Args extends unknown[]>(
-			leaf: AtomSymbol<number, Args>,
-		) => {
+		function diamond<Args extends unknown[]>(leaf: AtomSymbol<number, Args>) {
 			const sel = primitiveAtom(false)
 			const mode = primitiveAtom(false)
 			const gated = derivedAtom<number>((read) => (read(sel) ? 0 : read(leaf)))
@@ -438,7 +444,7 @@ describe('mount order within a flush', () => {
 			expect(events).toEqual(['mount'])
 		})
 
-		const gatedPair = () => {
+		function gatedPair() {
 			const events: string[] = []
 			const sel = primitiveAtom(false)
 			const resource = primitiveAtom(0, logMountCycle(events))
@@ -495,14 +501,15 @@ describe('mount order within a flush', () => {
 			},
 		)
 
-		const gatedEffect = (
+		function gatedEffect(
 			{ sel, resource }: ReturnType<typeof gatedPair>,
 			readWhen: boolean,
-		) =>
-			effectAtom(
+		) {
+			return effectAtom(
 				(read) => (read(sel) === readWhen ? read(resource) : 0),
 				() => {},
 			)
+		}
 		it.each<{
 			name: string
 			mountRoots: (
@@ -571,43 +578,47 @@ describe('mount order within a flush', () => {
 	})
 
 	describe('deferred teardown', () => {
-		const owning = (events: string[], effect: EffectAtom, name: string) =>
-			primitiveAtom(0, {
+		function owning(events: string[], effect: EffectAtom, name: string) {
+			return primitiveAtom(0, {
 				onMount: (_read, _write, mountEffect) => {
 					mountEffect(effect)
 					return () => events.push(name)
 				},
 			})
-		const logSelection = (
+		}
+		function logSelection(
 			events: string[],
 			sel: ReturnType<typeof primitiveAtom<boolean>>,
-		) =>
-			effectAtom(
+		) {
+			return effectAtom(
 				(read) => read(sel),
 				(selected) => {
 					events.push(`setup ${selected}`)
 					return () => events.push(`cleanup ${selected}`)
 				},
 			)
-		const mountWriteOwner = (
+		}
+		function mountWriteOwner(
 			events: string[],
 			sel: ReturnType<typeof primitiveAtom<boolean>>,
-		) =>
-			primitiveAtom(0, {
+		) {
+			return primitiveAtom(0, {
 				onMount: (_read, write, mountEffect) => {
 					mountEffect(logSelection(events, sel))
 					write(sel, true)
 					return () => events.push('owner')
 				},
 			})
-		const selectedReader = (
+		}
+		function selectedReader(
 			sel: ReturnType<typeof primitiveAtom<boolean>>,
 			atom: ReturnType<typeof primitiveAtom<number>>,
-		) =>
-			effectAtom(
+		) {
+			return effectAtom(
 				(read) => (read(sel) ? read(atom) : 0),
 				() => {},
 			)
+		}
 
 		it('does not rerun a child effect of an owner released in the flush', async () => {
 			const events: string[] = []
@@ -639,7 +650,7 @@ describe('mount order within a flush', () => {
 		it('does not rerun a child effect whose cleanup releases its owner', async () => {
 			const events: string[] = []
 			const sel = primitiveAtom(false)
-			let unsubscribe = () => {}
+			let unsubscribe = noop
 			const owner = owning(
 				events,
 				effectAtom(
@@ -710,14 +721,15 @@ describe('mount order within a flush', () => {
 			let level: EffectAtom[] = []
 			for (let index = 0; index < depth; index++) {
 				const owned = level
-				const ownerEffect = () =>
-					effectAtom(
+				function ownerEffect() {
+					return effectAtom(
 						(read) => read(sel),
 						(_next, _last, _read, _write, mountEffect) => {
 							runs++
 							for (const child of owned) mountEffect(child)
 						},
 					)
+				}
 				level = [ownerEffect(), ownerEffect()]
 			}
 			const top = level
@@ -885,7 +897,7 @@ describe('mount order within a flush', () => {
 			)
 		})
 
-		const subscribedRoot = () => {
+		function subscribedRoot() {
 			const events: string[] = []
 			const trigger = primitiveAtom(0)
 			const dependency = primitiveAtom(0, logUnmount(events, 'dependency'))
@@ -994,10 +1006,10 @@ describe('mount order within a flush', () => {
 		expect(evaluate).toHaveBeenCalledTimes(4)
 	})
 
-	const swappable = () => {
+	function swappable() {
 		const events: string[] = []
-		const resource = (name: string, value: number) =>
-			primitiveAtom(value, {
+		function resource(name: string, value: number) {
+			return primitiveAtom(value, {
 				onMount: (_read, _write, mountEffect) => {
 					events.push(`${name} mount`)
 					mountEffect(
@@ -1009,11 +1021,13 @@ describe('mount order within a flush', () => {
 					return () => events.push(`${name} unmount`)
 				},
 			})
+		}
 		const first = resource('first', 1)
 		const second = resource('second', 2)
 		const selectFirst = primitiveAtom(true)
-		const select = (read: Read) =>
-			read(selectFirst) ? read(first) : read(second)
+		function select(read: Read) {
+			return read(selectFirst) ? read(first) : read(second)
+		}
 		return { events, selectFirst, select }
 	}
 

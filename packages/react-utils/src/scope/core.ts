@@ -225,7 +225,7 @@ export class ScopeStore {
 		this.disposed = true
 		this.tasks = undefined
 		const visited = new Set<ScopeInstance<any>>()
-		const cleanup = (instance: ScopeInstance<any>) => {
+		function cleanup(instance: ScopeInstance<any>) {
 			if (visited.has(instance)) return
 			visited.add(instance)
 			for (const sub of instance.subs) cleanup(sub)

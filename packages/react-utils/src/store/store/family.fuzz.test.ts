@@ -83,7 +83,7 @@ async function run(
 ) {
 	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
 	let creations = 0
-	const create = (key: Key) => {
+	function create(key: Key) {
 		creations++
 		return primitiveAtom(`${key.id}#${creations}`)
 	}
@@ -110,15 +110,17 @@ async function run(
 	}[] = []
 	let counter = 0
 
-	const newEntry = (key: number, eviction: Entry['eviction']): Entry => ({
-		value: `${key}#${++modelCreations}`,
-		baseline: undefined,
-		references: 0,
-		eviction,
-		handle: undefined,
-		subscribers: [],
-	})
-	const access = (key: number) => {
+	function newEntry(key: number, eviction: Entry['eviction']): Entry {
+		return {
+			value: `${key}#${++modelCreations}`,
+			baseline: undefined,
+			references: 0,
+			eviction,
+			handle: undefined,
+			subscribers: [],
+		}
+	}
+	function access(key: number) {
 		let entry = entries.get(key)
 		if (!entry) {
 			entry = newEntry(key, TTL === Infinity ? 'none' : 'queued')
@@ -128,7 +130,7 @@ async function run(
 	}
 	const transientEntries = new Set<Entry>()
 	const derivedReads = new Map<number, Entry>()
-	const readDerived = (key: number) => {
+	function readDerived(key: number) {
 		const cached = derivedReads.get(key)
 		if (transient) {
 			if (cached) return cached.value
@@ -141,11 +143,11 @@ async function run(
 		derivedReads.set(key, entry)
 		return entry.value
 	}
-	const resolveTarget = (step: {
-		id: number
-		via: boolean
-		slot: number
-	}): { entry: Entry; real: Handle | undefined; key: number } => {
+	function resolveTarget(step: { id: number; via: boolean; slot: number }): {
+		entry: Entry
+		real: Handle | undefined
+		key: number
+	} {
 		if (step.via && handles.length > 0) {
 			const handle = handles[step.slot % handles.length]!
 			return {
@@ -161,7 +163,9 @@ async function run(
 		}
 	}
 	const history: string[] = []
-	const report = (label: string) => `${label}\n${history.join('\n')}`
+	function report(label: string) {
+		return `${label}\n${history.join('\n')}`
+	}
 
 	try {
 		const finish: Value<typeof operation>[] = [
@@ -172,7 +176,7 @@ async function run(
 			{ type: 'peek', id: 2, via: false, slot: 0 },
 		]
 		let index = 0
-		const execute = (step: Value<typeof operation>) => {
+		function execute(step: Value<typeof operation>) {
 			let settled: Promise<void> | undefined
 			const label = `step ${index++} ${JSON.stringify(step)}`
 			history.push(label)
@@ -199,7 +203,9 @@ async function run(
 				case 'subscribe': {
 					const { entry, real, key } = resolveTarget(step)
 					const subscriber = { calls: 0, expected: 0 }
-					const notify = () => subscriber.calls++
+					function notify() {
+						return subscriber.calls++
+					}
 					const dispose = real
 						? real.subscribe(notify)
 						: store.subscribe(family, { id: key }, notify)
@@ -272,7 +278,7 @@ async function run(
 					break
 				}
 			}
-			const verify = () => {
+			function verify() {
 				expect(creations, report(`${label}: members created`)).toBe(
 					modelCreations,
 				)

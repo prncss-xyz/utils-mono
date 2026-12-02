@@ -8,11 +8,13 @@ import { defineConfig } from 'vite-plus'
 
 import { unitTestConfig } from './unit.testing'
 
-const react = () => viteReact({ compiler: true })
+function react() {
+	return viteReact({ compiler: true })
+}
 
 const systemChromium = '/usr/bin/chromium'
 
-const hasRuntimeGlibc = () => {
+function hasRuntimeGlibc() {
 	const report = process.report?.getReport()
 	const header = report && 'header' in report ? report.header : undefined
 

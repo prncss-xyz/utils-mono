@@ -56,7 +56,7 @@ function scenario(name: string, setup: (counts: Counters) => Scenario) {
 		}
 		const graph = setup(counts)
 		let value = 0
-		const iterate = async () => {
+		async function iterate() {
 			graph.update()
 			await flushMicrotask()
 			value = graph.read()

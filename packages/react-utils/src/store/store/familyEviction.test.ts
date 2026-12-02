@@ -22,13 +22,15 @@ import {
 	mountedSubCount,
 } from './utils.testing'
 
-const expectNoStrongReferences = <S, Args extends unknown[]>(
+function expectNoStrongReferences<S, Args extends unknown[]>(
 	store: Store,
 	symbol: AtomSymbol<S, Args>,
 	dependants: Set<object>,
-) => {
+) {
 	const source: object = internalInstance(store, symbol)
-	const holds = (value: unknown) => dependants.has(value as object)
+	function holds(value: unknown) {
+		return dependants.has(value as object)
+	}
 	for (const value of Object.values(source)) {
 		expect(holds(value)).toBe(false)
 		if (value instanceof Set || Array.isArray(value)) {
@@ -137,7 +139,7 @@ describe('family eviction', () => {
 		],
 	]
 
-	const setup = (kind: (TTL: number) => BuildMember, TTL: number) => {
+	function setup(kind: (TTL: number) => BuildMember, TTL: number) {
 		const build = kind(TTL)
 		const mounted: number[] = []
 		const create = vi.fn((key: string) => {
@@ -235,7 +237,7 @@ describe('family eviction', () => {
 			vi.useRealTimers()
 		})
 
-		const elapse = async (ms: number) => {
+		async function elapse(ms: number) {
 			await flushMicrotask()
 			vi.advanceTimersByTime(ms)
 			await flushMicrotask()
@@ -360,11 +362,11 @@ describe('family eviction', () => {
 		expect(createCommand).toHaveBeenCalledTimes(2)
 	})
 
-	const transientDerived = (
+	function transientDerived(
 		source: AtomSymbol<number, [SetStateWithReset<number>]>,
 		created: AtomSymbol<number, never>[],
-	) =>
-		atomFamily(
+	) {
+		return atomFamily(
 			(key: number) => {
 				const symbol = derivedAtom((read) => read(source) + key)
 				created.push(symbol)
@@ -372,6 +374,7 @@ describe('family eviction', () => {
 			},
 			{ TTL: TRANSIENT },
 		)
+	}
 
 	type Access = (
 		store: ReturnType<typeof createStore>,

@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
-import { isReset, RESET } from '../../functions'
+import { isReset, RESET, noop } from '../../functions'
 import { flushMicrotask } from '../../utils.testing'
 import { createStore, primitiveAtom, type AtomSymbol } from '../store'
 import { coreMachineAtom } from './coreMachineAtom'
@@ -146,7 +146,7 @@ describe('coreMachineAtom', () => {
 		type Events = { START: void }
 		const sideEffect = primitiveAtom('initial')
 		const effect = vi.fn()
-		let start = () => {}
+		let start = noop
 		const [machine, events] = coreMachineAtom<Events, 'idle' | 'running'>(
 			'idle',
 			(event, state, _read, write) => {
@@ -257,7 +257,7 @@ describe('coreMachineAtom', () => {
 		unsubscribeAgain()
 	})
 	it('cleans a machine effect whose first setup releases the output', async () => {
-		let unsubscribe = () => {}
+		let unsubscribe = noop
 		const cleanup = vi.fn()
 		const [machine] = coreMachineAtom<{}, number>(0, (_event, value) => value, {
 			effect: () => {
@@ -272,7 +272,7 @@ describe('coreMachineAtom', () => {
 	})
 
 	it('does not repeat machine cleanup when it releases the output on a transition', async () => {
-		let unsubscribe = () => {}
+		let unsubscribe = noop
 		const cleanup = vi.fn(() => unsubscribe())
 		const effect = vi.fn(() => cleanup)
 		const [machine, events] = coreMachineAtom<{ set: number }, number>(

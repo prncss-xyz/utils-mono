@@ -17,7 +17,7 @@ export function useLocalStorage<T>(
 ) {
 	// Subscribe to changes: storage event handles other tabs/windows,
 	// while custom local-storage-update handles the same window.
-	const subscribe = (callback: () => void) => {
+	function subscribe(callback: () => void) {
 		window.addEventListener('storage', callback)
 		window.addEventListener('local-storage-update', callback)
 		return () => {
@@ -26,9 +26,13 @@ export function useLocalStorage<T>(
 		}
 	}
 
-	const getSnapshot = () => localStorage.getItem(key)
+	function getSnapshot() {
+		return localStorage.getItem(key)
+	}
 
-	const getServerSnapshot = () => null
+	function getServerSnapshot() {
+		return null
+	}
 
 	const rawValue = useSyncExternalStore(
 		subscribe,
@@ -38,7 +42,7 @@ export function useLocalStorage<T>(
 
 	const value = parse(rawValue)
 
-	const setValue = (newValue: any) => {
+	function setValue(newValue: any) {
 		const nextValue =
 			typeof newValue === 'function' ? newValue(value) : newValue
 		localStorage.setItem(key, serialize(nextValue))

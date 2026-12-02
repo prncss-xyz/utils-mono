@@ -31,7 +31,7 @@ const operation = fc.oneof(
 	fc.record({ type: fc.constant('detach' as const), from: index }),
 )
 
-const instances = () => {
+function instances() {
 	const state = createStubState()
 	return Array.from({ length: COUNT }, () =>
 		getInstance(state, primitiveAtom(0)),
@@ -44,7 +44,9 @@ describe('mounted edges', () => {
 			fc.property(fc.array(operation, { maxLength: 40 }), (operations) => {
 				const nodes = instances()
 				const edges = new Set<string>()
-				const key = (from: number, to: number) => `${from}>${to}`
+				function key(from: number, to: number) {
+					return `${from}>${to}`
+				}
 				for (const step of operations) {
 					if (step.type === 'add' && step.from !== step.to) {
 						if (!edges.has(key(step.from, step.to)))

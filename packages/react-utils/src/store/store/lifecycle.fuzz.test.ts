@@ -148,42 +148,48 @@ async function run(
 	const liveChildren = new Set<string>()
 	const violations: string[] = []
 	let flushing = false
-	const spec = (node: number) =>
-		node < primitiveCount
+	function spec(node: number) {
+		return node < primitiveCount
 			? graph.primitives[node]!
 			: graph.derived[node - primitiveCount]!
-	const value = (node: number, values = current): number => {
+	}
+	function value(node: number, values = current): number {
 		if (node < primitiveCount) return values[node]!
 		const { a, b, c, modulus } = graph.derived[node - primitiveCount]!
 		return value(a, values) % modulus === 0
 			? value(b, values)
 			: value(c, values) % modulus
 	}
-	const direct = (node: number, values = current): number[] => {
+	function direct(node: number, values = current): number[] {
 		if (node < primitiveCount) return []
 		const { a, b, c, modulus } = graph.derived[node - primitiveCount]!
 		return [a, value(a, values) % modulus === 0 ? b : c]
 	}
-	const effectReads = (node: number, values = current) =>
-		node >= primitiveCount && graph.derived[node - primitiveCount]!.inlined
+	function effectReads(node: number, values = current) {
+		return node >= primitiveCount &&
+			graph.derived[node - primitiveCount]!.inlined
 			? direct(node, values)
 			: [node]
-	const valueRoots = () =>
-		subscriptions.filter(({ node }) => !spec(node).effect)
-	const effectRoots = () => {
+	}
+	function valueRoots() {
+		return subscriptions.filter(({ node }) => !spec(node).effect)
+	}
+	function effectRoots() {
 		const roots = new Set(liveEffects.keys())
 		if (flushing)
 			for (const { node } of subscriptions)
 				if (spec(node).effect) roots.add(node)
 		return [...roots]
 	}
-	const rootReads = (values = current) => [
-		...valueRoots().map(({ node }) => node),
-		...effectRoots().flatMap((node) => effectReads(node, values)),
-	]
-	const closure = (roots: Iterable<number>, values = current) => {
+	function rootReads(values = current) {
+		return [
+			...valueRoots().map(({ node }) => node),
+			...effectRoots().flatMap((node) => effectReads(node, values)),
+		]
+	}
+	function closure(roots: Iterable<number>, values = current) {
 		const found = new Set<number>()
-		const visit = (node: number) => {
+		function visit(node: number) {
 			if (found.has(node)) return
 			found.add(node)
 			for (const dep of direct(node, values)) visit(dep)
@@ -191,14 +197,19 @@ async function run(
 		for (const root of roots) visit(root)
 		return found
 	}
-	const reachedBefore = (target: number) =>
-		closure(
-			effectRoots().flatMap((node) => effectReads(node, prior)),
-			prior,
-		).has(target) ||
-		valueRoots().some(({ node, values }) => closure([node], values).has(target))
-	const child = (key: string) =>
-		effectAtom(() => {
+	function reachedBefore(target: number) {
+		return (
+			closure(
+				effectRoots().flatMap((node) => effectReads(node, prior)),
+				prior,
+			).has(target) ||
+			valueRoots().some(({ node, values }) =>
+				closure([node], values).has(target),
+			)
+		)
+	}
+	function child(key: string) {
+		return effectAtom(() => {
 			if (liveChildren.has(key)) violations.push(`${key} set up twice`)
 			liveChildren.add(key)
 			log.push(`child ${key}`)
@@ -207,52 +218,55 @@ async function run(
 				log.push(`child cleanup ${key}`)
 			}
 		})
-	const options = (node: number) => ({
-		onMount:
-			spec(node).mount || spec(node).effect
-				? (
-						_read: unknown,
-						_write: unknown,
-						mountEffect: (effect: ReturnType<typeof effectAtom>) => void,
-					) => {
-						if (spec(node).mount) {
-							if (liveMounts.has(node))
-								violations.push(`n${node} mounted twice`)
-							for (const dep of closure(direct(node)))
-								if (spec(dep).mount && !liveMounts.has(dep))
-									violations.push(`n${node} mounted before n${dep}`)
-							liveMounts.add(node)
-							log.push(`mount n${node}`)
-						}
-						if (spec(node).effect) mountEffect(child(`mount ${node}`))
-						return () => {
-							if (liveChildren.has(`mount ${node}`))
-								violations.push(`child outlived mount n${node}`)
-							if (closure(rootReads()).has(node) && reachedBefore(node))
-								violations.push(
-									`n${node} released while roots reach it before and after the flush`,
-								)
-							if (!spec(node).mount) return
-							if (!liveMounts.delete(node))
-								violations.push(`n${node} unmounted twice`)
-							log.push(`unmount n${node}`)
-							for (const [effect, { reads }] of liveEffects)
-								if (reads.includes(node))
+	}
+	function options(node: number) {
+		return {
+			onMount:
+				spec(node).mount || spec(node).effect
+					? (
+							_read: unknown,
+							_write: unknown,
+							mountEffect: (effect: ReturnType<typeof effectAtom>) => void,
+						) => {
+							if (spec(node).mount) {
+								if (liveMounts.has(node))
+									violations.push(`n${node} mounted twice`)
+								for (const dep of closure(direct(node)))
+									if (spec(dep).mount && !liveMounts.has(dep))
+										violations.push(`n${node} mounted before n${dep}`)
+								liveMounts.add(node)
+								log.push(`mount n${node}`)
+							}
+							if (spec(node).effect) mountEffect(child(`mount ${node}`))
+							return () => {
+								if (liveChildren.has(`mount ${node}`))
+									violations.push(`child outlived mount n${node}`)
+								if (closure(rootReads()).has(node) && reachedBefore(node))
 									violations.push(
-										`n${node} unmounted while directly read by effect n${effect}`,
+										`n${node} released while roots reach it before and after the flush`,
 									)
-							for (const consumer of liveMounts)
-								if (
-									closure(direct(consumer)).has(node) &&
-									closure(direct(consumer, prior), prior).has(node)
-								)
-									violations.push(
-										`n${node} released before mounted consumer n${consumer}`,
+								if (!spec(node).mount) return
+								if (!liveMounts.delete(node))
+									violations.push(`n${node} unmounted twice`)
+								log.push(`unmount n${node}`)
+								for (const [effect, { reads }] of liveEffects)
+									if (reads.includes(node))
+										violations.push(
+											`n${node} unmounted while directly read by effect n${effect}`,
+										)
+								for (const consumer of liveMounts)
+									if (
+										closure(direct(consumer)).has(node) &&
+										closure(direct(consumer, prior), prior).has(node)
 									)
+										violations.push(
+											`n${node} released before mounted consumer n${consumer}`,
+										)
+							}
 						}
-					}
-				: undefined,
-	})
+					: undefined,
+		}
+	}
 	const nodes: AtomSymbol<number, any>[] = []
 	const effectGetters: ((read: Read) => number)[] = []
 	for (const [index, { initial }] of graph.primitives.entries()) {
@@ -264,10 +278,11 @@ async function run(
 		{ a, b, c, modulus, inlined },
 	] of graph.derived.entries()) {
 		const node = primitiveCount + index
-		const getter = (read: Read) =>
-			read(nodes[a]!) % modulus === 0
+		function getter(read: Read) {
+			return read(nodes[a]!) % modulus === 0
 				? read(nodes[b]!)
 				: read(nodes[c]!) % modulus
+		}
 		nodes.push(derivedAtom(getter, undefined, options(node)) as never)
 		effectGetters.push(inlined ? getter : (read) => read(nodes[node]!))
 	}
@@ -294,16 +309,17 @@ async function run(
 		}),
 	)
 	const store = createStore()
-	const report = (label: string) =>
-		`${label}\nsteps:\n${steps.join('\n')}\nlog:\n${log.join('\n')}`
-	const commit = async () => {
+	function report(label: string) {
+		return `${label}\nsteps:\n${steps.join('\n')}\nlog:\n${log.join('\n')}`
+	}
+	async function commit() {
 		flushing = true
 		await flushMicrotask()
 		flushing = false
 		prior = [...current]
 		for (const subscription of subscriptions) subscription.values = prior
 	}
-	const check = (settled: boolean, label: string) => {
+	function check(settled: boolean, label: string) {
 		const reachable = closure(rootReads())
 		if (settled) {
 			for (const node of nodes.keys()) {

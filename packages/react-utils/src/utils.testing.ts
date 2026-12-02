@@ -1,1 +1,3 @@
-export const flushMicrotask = () => Promise.resolve()
+export function flushMicrotask() {
+	return Promise.resolve()
+}

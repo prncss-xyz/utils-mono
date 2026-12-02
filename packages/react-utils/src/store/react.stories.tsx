@@ -363,11 +363,18 @@ export const WriterAcrossEviction = meta.story({
 
 function createFirstRenderFixture() {
 	let generations = 0
+	let ready = false
+	let pending: Promise<void> | undefined
 	return {
 		family: atomFamily((_key: string) => primitiveAtom(() => ++generations)),
 		generations: () => generations,
-		ready: false,
-		pending: undefined as Promise<void> | undefined,
+		suspendOnce() {
+			if (ready) return
+			pending ??= Promise.resolve().then(() => {
+				ready = true
+			})
+			throw pending
+		},
 	}
 }
 
@@ -375,12 +382,7 @@ let firstRenderFixture = createFirstRenderFixture()
 
 function FirstRenderReader() {
 	const value = useAtomValue(firstRenderFixture.family, 'a')
-	if (!firstRenderFixture.ready) {
-		firstRenderFixture.pending ??= Promise.resolve().then(() => {
-			firstRenderFixture.ready = true
-		})
-		throw firstRenderFixture.pending
-	}
+	firstRenderFixture.suspendOnce()
 	return <output aria-label='Live generation'>{value}</output>
 }
 

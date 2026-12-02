@@ -9,12 +9,17 @@ import {
 } from '.'
 import { countOperations, countsByName, createStore } from './utils.testing'
 
-const flushMicrotask = () => Promise.resolve()
+function flushMicrotask() {
+	return Promise.resolve()
+}
 
-const signal = <T>(name: string, value: T) => primitiveAtom(value, { name })
+function signal<T>(name: string, value: T) {
+	return primitiveAtom(value, { name })
+}
 
-const computed = <T>(name: string, getter: (read: Read) => T) =>
-	derivedAtom(getter, null, { name })
+function computed<T>(name: string, getter: (read: Read) => T) {
+	return derivedAtom(getter, null, { name })
+}
 
 type Graph = {
 	sinks: AtomSymbol<any, never>[]
@@ -32,8 +37,9 @@ type Case = {
 	notifications: number
 }
 
-const once = (...names: string[]): Runs =>
-	Object.fromEntries(names.map((name) => [name, 1]))
+function once(...names: string[]): Runs {
+	return Object.fromEntries(names.map((name) => [name, 1]))
+}
 
 /**
  * Cases adapted from the reactive-framework-test-suite used by Alien Signals'
@@ -234,7 +240,7 @@ const cases: Case[] = [
 			const e = computed('e', (read) =>
 				read(a) > 0 ? read(b) + read(d) : read(b),
 			)
-			const write = (store: Store, value: number) => {
+			function write(store: Store, value: number) {
 				store.send(a, value)
 				store.send(b, value)
 				store.send(c, value)

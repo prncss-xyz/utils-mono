@@ -28,6 +28,9 @@
 		"prepublishOnly": "vp run build",
 		"release": "bumpp --commit 'chore(config): release %s' --tag '@prncss-xyz/config@%s'"
 	},
+	"dependencies": {
+		"@stylexjs/eslint-plugin": "catalog:"
+	},
 	"devDependencies": {
 		"@types/node": "catalog:",
 		"bumpp": "catalog:",

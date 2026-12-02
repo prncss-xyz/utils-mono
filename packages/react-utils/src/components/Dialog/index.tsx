@@ -64,8 +64,9 @@ export function useDialog() {
 					onClose: (payload: Parameters<Props['close']>[0]) => void,
 				]
 	) {
-		const close = (payload: Parameters<Props['close']>[0]) =>
-			setDialog({ node: undefined, onClose: () => onClose(payload) })
+		function close(payload: Parameters<Props['close']>[0]) {
+			return setDialog({ node: undefined, onClose: () => onClose(payload) })
+		}
 		setDialog({
 			node: createElement(Comp, { ...props, close } as Props),
 			onClose: noop,

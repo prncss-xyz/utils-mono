@@ -9,6 +9,7 @@ import {
 	type Store,
 	type EffectAtom,
 } from '.'
+import { noop } from '../../functions'
 import { flush } from './flush'
 import { dependencyCount } from './graph'
 import {
@@ -39,7 +40,7 @@ describe('runtime lifecycle scenarios', () => {
 	it('does not mount an ancestor released by a dependency mount', async () => {
 		const events: string[] = []
 		const flag = primitiveAtom(false)
-		let unsubscribe = () => {}
+		let unsubscribe = noop
 		const child = primitiveAtom(1, {
 			onMount: () => {
 				events.push('child')
@@ -188,7 +189,7 @@ describe('runtime lifecycle scenarios', () => {
 	it('keeps a family member remounted by its own cleanup', async () => {
 		const store = createStore()
 		let remounted = false
-		let unsubscribeAgain = () => {}
+		let unsubscribeAgain = noop
 		const create = vi.fn((key: string) =>
 			primitiveAtom(key, {
 				onMount: () => () => {
@@ -239,7 +240,7 @@ describe('runtime lifecycle scenarios', () => {
 	it('mounts resources retained by a deferred cleanup before leaving settle', async () => {
 		const events: string[] = []
 		const store = createStore()
-		let unsubscribeNewcomer = () => {}
+		let unsubscribeNewcomer = noop
 		const newcomer = primitiveAtom(2, {
 			onMount: () => {
 				events.push('newcomer')
@@ -267,7 +268,7 @@ describe('runtime lifecycle scenarios', () => {
 	it('does not release an old dependency twice when cleanup remounts its consumer', async () => {
 		const store = createStore()
 		const flag = primitiveAtom(true)
-		let unsubscribe = () => {}
+		let unsubscribe = noop
 		let remounted = false
 		const first = primitiveAtom(1, {
 			onMount: () => () => {
@@ -329,7 +330,7 @@ describe('runtime lifecycle scenarios', () => {
 	})
 
 	it('allows an onMount without cleanup to release itself', () => {
-		let unsubscribe = () => {}
+		let unsubscribe = noop
 		const mount = vi.fn(() => unsubscribe())
 		const resource = primitiveAtom(1, { onMount: mount })
 		const store = createStore()
@@ -360,7 +361,7 @@ describe('runtime lifecycle scenarios', () => {
 	it('releases the dependencies of an effect that releases itself', () => {
 		const cleanup = vi.fn()
 		const resource = primitiveAtom(1, { onMount: () => cleanup })
-		let unmount = () => {}
+		let unmount = noop
 		const body = vi.fn((read: Read) => {
 			read(resource)
 			unmount()
@@ -409,12 +410,13 @@ describe('runtime lifecycle scenarios', () => {
 	it('does not remount dependencies of a previous mount when an effect remounts', async () => {
 		const mounts: string[] = []
 		const flag = primitiveAtom(true)
-		const recordedResource = (name: string) =>
-			primitiveAtom(0, {
+		function recordedResource(name: string) {
+			return primitiveAtom(0, {
 				onMount: () => {
 					mounts.push(name)
 				},
 			})
+		}
 		const first = recordedResource('first')
 		const second = recordedResource('second')
 		const effect = effectAtom((read) => {
@@ -492,7 +494,7 @@ describe('runtime lifecycle scenarios', () => {
 		const mount = vi.fn()
 		const resource = primitiveAtom(4, { onMount: mount })
 		const values: number[] = []
-		let unmount = () => {}
+		let unmount = noop
 		const store = createStore()
 		unmount = store.mountEffect(
 			effectAtom((read) => {
@@ -511,7 +513,7 @@ describe('runtime lifecycle scenarios', () => {
 		const source = primitiveAtom(0)
 		const events: string[] = []
 		const store = createStore()
-		let unmount = () => {}
+		let unmount = noop
 		let remount = false
 		const first: EffectAtom = effectAtom((read) => {
 			events.push(`first ${read(source)}`)

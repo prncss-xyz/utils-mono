@@ -14,12 +14,14 @@ import {
 	useScope,
 } from '@prncss-xyz/react-utils'
 
-const logLifecycle = (name: string) => (value: string) => {
-	// oxlint-disable-next-line no-console
-	console.log(`[scope] mount ${name}:`, value)
-	return () => {
+function logLifecycle(name: string) {
+	return (value: string) => {
 		// oxlint-disable-next-line no-console
-		console.log(`[scope] unmount ${name}:`, value)
+		console.log(`[scope] mount ${name}:`, value)
+		return () => {
+			// oxlint-disable-next-line no-console
+			console.log(`[scope] unmount ${name}:`, value)
+		}
 	}
 }
 

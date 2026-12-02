@@ -20,6 +20,7 @@ catalog:
   '@stryker-mutator/api': ^10.1.1
   '@stryker-mutator/core': ^10.1.1
   '@stryker-mutator/vitest-runner': ^10.1.1
+  '@stylexjs/eslint-plugin': ^0.19.1
   '@types/node': ^26.4.1
   '@types/react': ^19.2.18
   '@types/react-dom': ^19.2.5

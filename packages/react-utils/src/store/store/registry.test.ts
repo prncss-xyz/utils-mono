@@ -23,8 +23,12 @@ describe('family resolution', () => {
 		},
 	)
 
-	const hashOf = (key: number) => Math.floor(key / 4)
-	const near = (a: number, b: number) => Math.abs(a - b) <= 5
+	function hashOf(key: number) {
+		return Math.floor(key / 4)
+	}
+	function near(a: number, b: number) {
+		return Math.abs(a - b) <= 5
+	}
 
 	it.each([
 		[
