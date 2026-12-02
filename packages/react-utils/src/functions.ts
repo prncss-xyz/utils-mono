@@ -47,9 +47,12 @@ export function isFunction(u: unknown): u is AnyFunction {
 	return typeof u === 'function'
 }
 
-export type Init<T> = T | (() => T)
-export function fromInit<T>(init: Init<T>): T {
-	return isFunction(init) ? init() : init
+export type Init<T, Args extends any[] = []> = T | ((...args: Args) => T)
+export function fromInit<T, Args extends any[] = []>(
+	init: Init<T, Args>,
+	...args: Args
+): T {
+	return isFunction(init) ? init(...args) : init
 }
 
 type Modify<T> = (last: T) => T

@@ -6,6 +6,7 @@ export * from './tags'
 export * from './hash'
 export * from './functions'
 export * from './shallow-equal'
+export * from './messages'
 export * from './store/react'
 export {
 	TRANSIENT,
