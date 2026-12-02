@@ -1,0 +1,73 @@
+name: Publish to npm
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "publish"
+  cancel-in-progress: false
+
+jobs:
+  pending:
+    runs-on: ubuntu-latest
+    outputs:
+      packages: ${{ steps.pending.outputs.packages }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Find unpublished versions
+        id: pending
+        run: |
+          pending=""
+          for manifest in packages/*/package.json; do
+            [ "$(jq -r '.private // false' "$manifest")" = true ] && continue
+            name="$(jq -r .name "$manifest")"
+            version="$(jq -r .version "$manifest")"
+            if ! curl --silent --fail --output /dev/null "https://registry.npmjs.org/${name/\//%2f}/$version"; then
+              pending="$pending $name@$version"
+            fi
+          done
+          echo "Unpublished:${pending:- none}"
+          echo "packages=${pending# }" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: pending
+    if: needs.pending.outputs.packages != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version: 22
+          cache: true
+          run-install: true
+
+      - name: Install Playwright browser
+        run: ./node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Install Typos
+        env:
+          TYPOS_VERSION: 1.50.2
+        run: |
+          curl --fail --location --retry 3 "https://github.com/crate-ci/typos/releases/download/v${TYPOS_VERSION}/typos-v${TYPOS_VERSION}-x86_64-unknown-linux-musl.tar.gz" --output "$RUNNER_TEMP/typos.tar.gz"
+          tar -xzf "$RUNNER_TEMP/typos.tar.gz" -C "$RUNNER_TEMP" ./typos
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Check, test, build
+        run: vpr ci
+
+      - name: Publish ${{ needs.pending.outputs.packages }}
+        run: vp pm publish -r --no-git-checks
