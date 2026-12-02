@@ -10,7 +10,11 @@ export default {
 			project: ['src/**/*.{ts,tsx,css}!'],
 		},
 		'packages/config': {
-			entry: ['src/oxfmt.ts!', 'src/oxlint.ts!', 'scripts/**!'],
+			entry: [
+				'src/oxfmt.ts!',
+				'src/oxlint/{core,react,stylex}.ts!',
+				'scripts/**!',
+			],
 		},
 		'packages/react-utils': {
 			entry: [

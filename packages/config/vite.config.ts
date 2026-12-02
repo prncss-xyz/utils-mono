@@ -4,7 +4,9 @@ export default defineConfig({
 	pack: {
 		entry: {
 			oxfmt: 'src/oxfmt.ts',
-			oxlint: 'src/oxlint.ts',
+			'oxlint/core': 'src/oxlint/core.ts',
+			'oxlint/react': 'src/oxlint/react.ts',
+			'oxlint/stylex': 'src/oxlint/stylex.ts',
 		},
 		dts: {
 			generator: 'tsgo',

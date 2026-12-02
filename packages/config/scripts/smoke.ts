@@ -124,6 +124,19 @@ const packTestOnly = (
 	return pack(packageRoot).filename
 }
 
+const reactSource = `declare function useState(initial: number): number
+declare function createElement(type: string, props: object): unknown
+
+export const element = createElement('div', { children: 'x' })
+
+export function useMaybe(enabled: boolean) {
+	if (enabled) {
+		useState(0)
+	}
+	return enabled
+}
+`
+
 const writeConsumer = (configTarball: string) => {
 	writeFiles(consumer, {
 		'package.json': JSON.stringify({
@@ -144,10 +157,12 @@ const writeConsumer = (configTarball: string) => {
 			'strictPeerDependencies: true',
 			'',
 		].join('\n'),
-		'oxlint.config.ts': `import shared, { ignorePatterns } from '@prncss-xyz/config/oxlint'
+		'oxlint.config.ts': `import core, { ignorePatterns } from '@prncss-xyz/config/oxlint/core'
+import react from '@prncss-xyz/config/oxlint/react'
+import stylex from '@prncss-xyz/config/oxlint/stylex'
 
 export default {
-	extends: [shared],
+	extends: [core, react, stylex],
 	ignorePatterns,
 	plugins: [],
 	rules: { 'fixture/no-marker': 'error' },
@@ -178,6 +193,10 @@ export function run() {
 }
 
 declare const FIXTURE_MARKER: number
+`,
+		'src/hooks.ts': reactSource,
+		'src/view.tsx': `${reactSource}
+export const View = () => <img src="x" />
 `,
 		'src/ignored.gen.ts': 'debugger\n',
 		'scripts/log.ts': 'debugger\nconsole.log(1)\nexport {}\n',
@@ -245,10 +264,12 @@ const assertNotInstalledForConsumer = (name: string) => {
 	assert.throws(() => require.resolve(name), { code: 'MODULE_NOT_FOUND' })
 }
 
-void test('the published tarball exposes only the two entry points', () => {
+void test('the published tarball exposes only the entry points', () => {
 	assert.deepEqual(Object.keys(publishedManifest.exports).sort(), [
 		'./oxfmt',
-		'./oxlint',
+		'./oxlint/core',
+		'./oxlint/react',
+		'./oxlint/stylex',
 		'./package.json',
 	])
 	assert.deepEqual(
@@ -272,12 +293,12 @@ void test('the consumer loads the installed tarball, not the workspace', () => {
 		[
 			'--input-type=module',
 			'-e',
-			`const [lint, fmt] = await Promise.all([import('@prncss-xyz/config/oxlint'), import('@prncss-xyz/config/oxfmt')])
-process.stdout.write(JSON.stringify([lint.ignorePatterns, typeof lint.default.rules, fmt.default.useTabs]))`,
+			`const [lint, react, stylex, fmt] = await Promise.all([import('@prncss-xyz/config/oxlint/core'), import('@prncss-xyz/config/oxlint/react'), import('@prncss-xyz/config/oxlint/stylex'), import('@prncss-xyz/config/oxfmt')])
+process.stdout.write(JSON.stringify([lint.ignorePatterns, typeof lint.default.rules, react.default.overrides.length, stylex.default.overrides.length, fmt.default.useTabs]))`,
 		],
 		{ cwd: consumer, encoding: 'utf8' },
 	)
-	assert.equal(loaded, '[[".*","**/*.gen.*"],"object",true]')
+	assert.equal(loaded, '[[".*","**/*.gen.*"],"object",2,1,true]')
 })
 
 void test('config dependencies resolve without hoisting', () => {
@@ -305,6 +326,22 @@ void test('the shared no-console override exempts scripts', () => {
 				`${filename} ${code}` === 'scripts/log.ts eslint(no-console)',
 		),
 		false,
+	)
+})
+
+void test('the React hooks rules apply to TS files', () => {
+	assertFired('src/hooks.ts react-hooks(rules-of-hooks)')
+	assertFired('src/view.tsx react-hooks(rules-of-hooks)')
+})
+
+void test('the other React rules apply only to JSX and TSX files', () => {
+	assertFired('src/view.tsx jsx-a11y(alt-text)')
+	assertFired('src/view.tsx react(no-children-prop)')
+	assert.deepEqual(
+		lintDiagnostics
+			.filter(({ filename }) => filename === 'src/hooks.ts')
+			.map(({ code }) => code),
+		['react-hooks(rules-of-hooks)'],
 	)
 })
 

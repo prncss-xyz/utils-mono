@@ -1,9 +1,11 @@
 import type { OxlintConfig } from 'vite-plus/lint'
 
-import shared, { ignorePatterns } from './packages/config/src/oxlint.ts'
+import core, { ignorePatterns } from './packages/config/src/oxlint/core.ts'
+import react from './packages/config/src/oxlint/react.ts'
+import stylex from './packages/config/src/oxlint/stylex.ts'
 
 const lintConfig: OxlintConfig = {
-	extends: [shared],
+	extends: [core, react, stylex],
 	ignorePatterns,
 	plugins: [],
 	settings: {
