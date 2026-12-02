@@ -24,6 +24,32 @@ describe('createMessageCtx', () => {
 		expect(ctx.plural(1, { one: 'carrot', other: 'carrots' })).toBe('carrot')
 		expect(ctx.plural(2, { one: 'carrot', other: 'carrots' })).toBe('carrots')
 	})
+	it.each([
+		[1, 'exact one'],
+		[123, 'exact 123'],
+		[NaN, 'not a number'],
+	])(
+		'selects the exact count for %s before the plural category',
+		(count, expected) => {
+			expect(
+				getCtx('en').plural(count, {
+					'=1': 'exact one',
+					'=123': 'exact 123',
+					'=NaN': 'not a number',
+					one: 'one',
+					other: 'other',
+				}),
+			).toBe(expected)
+		},
+	)
+	it('falls back to the plural category when no exact count matches', () => {
+		expect(
+			getCtx('en').plural(1, { '=2': 'two', one: 'one', other: 'other' }),
+		).toBe('one')
+	})
+	it('preserves falsy exact choices', () => {
+		expect(getCtx('en').plural(0, { '=0': '', other: 'other' })).toBe('')
+	})
 	it('falls back to the other choice', () => {
 		expect(getCtx('en').plural(1, { other: 'carrots' })).toBe('carrots')
 	})
