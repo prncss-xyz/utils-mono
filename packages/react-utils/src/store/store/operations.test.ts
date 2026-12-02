@@ -77,7 +77,6 @@ describe('operation counts', () => {
 		expect(instrumentation.totals).toEqual(
 			counts({
 				getters: 3,
-				pendingGetters: 1,
 				invalidations: 3,
 				validations: 1,
 				notifications: 1,
@@ -93,7 +92,7 @@ describe('operation counts', () => {
 				notifications: 1,
 				cleanups: 1,
 			},
-			unmounted: { getters: 1, pendingGetters: 1, validations: 1 },
+			unmounted: { getters: 1, validations: 1 },
 		})
 	})
 
@@ -203,7 +202,7 @@ describe('operation counts', () => {
 		},
 	)
 
-	it('runs each getter of a 21-node layered graph once across repeated pending reads', async () => {
+	it('runs each getter of a 21-node layered graph once across repeated reads after a write', async () => {
 		const source = primitiveAtom(0)
 		const top = layeredGraph(source)
 		const reads: number[] = []
@@ -217,13 +216,12 @@ describe('operation counts', () => {
 		})
 		store.send(setter)
 		expect(reads).toEqual([1_024, 1_024])
-		expect(store.peek(top)).toBe(0)
+		expect(store.peek(top)).toBe(1_024)
 		await flushMicrotask()
 		expect(store.peek(top)).toBe(1_024)
 		expect(totals).toEqual(
 			counts({
 				getters: 21,
-				pendingGetters: 21,
 				invalidations: 1,
 				validations: 21,
 			}),
@@ -235,9 +233,26 @@ describe('operation counts', () => {
 			]).flat(),
 			'top',
 		]
-		expect(countsByName(instrumentation, 'pendingGetters')).toEqual(
+		expect(countsByName(instrumentation, 'getters')).toEqual(
 			Object.fromEntries(names.map((name) => [name, 1])),
 		)
+	})
+
+	it('validates no consumer that only a kept edge links to an already stale dependency when a write reaches it', async () => {
+		const select = primitiveAtom(true)
+		const source = primitiveAtom(0)
+		const inner = derivedAtom((read) => read(source))
+		const outer = derivedAtom((read) => (read(select) ? read(inner) : 0))
+		const store = createStore()
+		store.subscribe(outer, () => {})
+		await flushMicrotask()
+		store.send(source, 1)
+		store.send(select, false)
+		expect(store.peek(outer)).toBe(0)
+		store.send(source, 2)
+		const { totals } = countOperations(store)
+		expect(store.peek(outer)).toBe(0)
+		expect(totals).toEqual(counts({}))
 	})
 
 	it('validates each of 100 unmounted chain nodes without running getters after an unrelated write', async () => {

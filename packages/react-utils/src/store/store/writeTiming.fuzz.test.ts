@@ -214,6 +214,15 @@ function readerValue(
 	)
 }
 
+/**
+ * Models one current state that setters, subscribers and peeks all read. A flush
+ * visits the primitives changed since the previous one in the order of their
+ * first change and notifies the subscriptions of each whose value differs from
+ * its baseline, the value it last notified or held when its first subscription
+ * was added. A subscriber's write is visible at once, including to the
+ * subscriptions of a primitive visited later in the same flush, and the next
+ * flush visits the primitive it changed.
+ */
 async function run(
 	graph: Graph,
 	operations: readonly Value<typeof scenario>['operations'][number][],
@@ -255,13 +264,17 @@ async function run(
 			),
 		)
 
-	const committed = [...graph.initial]
-	const pending = new Map<number, number>()
+	const current = [...graph.initial]
+	const baselines = [...graph.initial]
+	const changes = new Set<number>()
+	const assign = (index: number, value: number) => {
+		if (Object.is(value, current[index])) return
+		current[index] = value
+		changes.add(index)
+	}
 	const modelTrace: string[] = []
-	const overlay = (index: number) =>
-		pending.has(index) ? pending.get(index)! : committed[index]!
 	const modelContext: Context = {
-		read: (node) => readerValue(graph, node, overlay),
+		read: (node) => readerValue(graph, node, (index) => current[index]!),
 		send: (action) => {
 			if (action.type === 'setter')
 				return runSetter(
@@ -272,13 +285,13 @@ async function run(
 			const { event, index } = action
 			switch (event.type) {
 				case 'value':
-					return void pending.set(index, event.value)
+					return assign(index, event.value)
 				case 'update': {
-					modelTrace.push(`update n${index} from ${overlay(index)}`)
-					return void pending.set(index, overlay(index) + event.delta)
+					modelTrace.push(`update n${index} from ${current[index]}`)
+					return assign(index, current[index]! + event.delta)
 				}
 				case 'reset':
-					return void pending.set(index, graph.initial[index]!)
+					return assign(index, graph.initial[index]!)
 			}
 		},
 		trace: modelTrace,
@@ -291,10 +304,10 @@ async function run(
 	}[] = []
 	const history: string[] = []
 	const report = (label: string) => `${label}\n${history.join('\n')}`
-	const checkCommitted = (step: string) => {
+	const checkCurrent = (step: string) => {
 		for (const [node, atom] of nodes.entries())
 			expect(store.peek(atom), report(`${step}: peek n${node}`)).toBe(
-				readerValue(graph, node, (index) => committed[index]!),
+				readerValue(graph, node, (index) => current[index]!),
 			)
 	}
 
@@ -311,11 +324,13 @@ async function run(
 					expect(realTrace, report(`${step}: values seen by setters`)).toEqual(
 						modelTrace,
 					)
-					checkCommitted(step)
+					checkCurrent(step)
 					break
 				}
 				case 'subscribe': {
 					const { primitive: watched, bumps } = operation
+					if (!subscriptions.some(({ primitive }) => primitive === watched))
+						baselines[watched] = current[watched]!
 					subscriptions.push({
 						primitive: watched,
 						bumps,
@@ -333,18 +348,20 @@ async function run(
 					break
 				}
 				case 'peek':
-					checkCommitted(step)
+					checkCurrent(step)
 					break
 				case 'yield': {
-					const batch = [...pending]
-					pending.clear()
-					const before = [...committed]
-					for (const [index, next] of batch) committed[index] = next
-					for (const { primitive: watched, bumps } of subscriptions)
-						if (!Object.is(before[watched], committed[watched]))
-							pending.set(bumps, overlay(bumps) + 1)
+					const roots = [...changes]
+					changes.clear()
+					const snapshot = [...subscriptions]
+					for (const root of roots) {
+						if (Object.is(current[root], baselines[root])) continue
+						baselines[root] = current[root]!
+						for (const { primitive: watched, bumps } of snapshot)
+							if (watched === root) assign(bumps, current[bumps]! + 1)
+					}
 					await flushMicrotask()
-					checkCommitted(step)
+					checkCurrent(step)
 					break
 				}
 			}
@@ -354,7 +371,7 @@ async function run(
 	}
 }
 
-it('applies one batch per microtask and shows setters the pending view', async () => {
+it('shows writes at once and notifies changed values once per flush', async () => {
 	await fc.assert(
 		fc.asyncProperty(scenario, ({ graph, operations }) =>
 			run(graph, operations),

@@ -295,7 +295,7 @@ describe('runtime lifecycle scenarios', () => {
 		unsubscribe()
 	})
 
-	it('does not schedule a flush when a command only reads committed values', async () => {
+	it('does not schedule a flush when a command only reads', async () => {
 		const source = primitiveAtom(1)
 		const readValue = vi.fn()
 		const command = derivedAtom(null, (read) => readValue(read(source)))
@@ -378,16 +378,16 @@ describe('runtime lifecycle scenarios', () => {
 		expect(mountCount(store, resource)).toBe(0)
 	})
 
-	it('hydrates pending values without scheduling a second flush', () => {
+	it('hydrates a value at dispatch without scheduling a second flush', () => {
 		const source = primitiveAtom(0)
 		const state = createStubState()
 		const schedule = vi.fn()
 		state.scheduleFlush = schedule
 
 		dispatch(state, source, [1])
-		expect(schedule).not.toHaveBeenCalled()
-		flush(state)
 		expect(state.instances.get(source)?.value).toBe(1)
+		flush(state)
+		expect(schedule).not.toHaveBeenCalled()
 	})
 
 	it('invalidates direct consumers across member eviction and recomputation', async () => {

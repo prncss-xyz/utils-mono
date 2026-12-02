@@ -19,41 +19,42 @@ import {
 	hasMountedDependency,
 	resetDependencies,
 	recordDependency,
-	dependencyVersions,
 } from './graph'
 import { evict, getInstance, getEffectInstance } from './registry'
 import {
 	type StoreState,
 	queueEffect,
-	publishChange,
 	countOperation,
-	dropPendingValues,
 	recycleTasks,
 	resolveSettled,
 } from './state'
-import { type Delivery, type Instance, type MountLifecycle } from './types'
+import {
+	type Delivery,
+	type EffectLifecycle,
+	type Instance,
+	type MountLifecycle,
+} from './types'
 
 /**
- * Marks derived consumers of a changed primitive dirty and the other reachable
- * derived instances `check`, so they rerun only if a dependency's version
- * changed. A `check` instance reached again from a primitive becomes dirty.
- * Collects the reached mounted derived instances in `reconciles`.
+ * Collects the instances that the mounted edges reach from the changed
+ * primitives, queues the reached effects, and the reached mounted derived
+ * instances in `reconciles`.
  */
-function invalidate<S>(
+function collect<S>(
 	state: StoreState,
 	instance: Instance<S>,
 	affected: Set<Instance<any>>,
 	reconciles: Set<Instance<any>>,
 ) {
-	const stack = [invalidateInstance(state, instance, affected, reconciles)]
+	const stack = [collectInstance(state, instance, affected, reconciles)]
 	while (stack.length > 0) {
 		const next = stack[stack.length - 1]!.next()
 		if (next.done) stack.pop()
-		else stack.push(invalidateInstance(state, next.value, affected, reconciles))
+		else stack.push(collectInstance(state, next.value, affected, reconciles))
 	}
 }
 
-function* invalidateInstance(
+function* collectInstance(
 	state: StoreState,
 	instance: Instance<any>,
 	affected: Set<Instance<any>>,
@@ -66,53 +67,47 @@ function* invalidateInstance(
 		if (instance.symbol.type === 'derived') reconciles.add(instance)
 		queueEffect(state, instance)
 	}
-	const isSource = instance.symbol.type === 'primitive'
-	for (const sub of consumers(instance)) {
-		if (sub.symbol.type === 'derived') {
-			if (isSource) sub.freshness = { type: 'dirty' }
-			else if (sub.freshness.type === 'clean') sub.freshness = { type: 'check' }
-		}
-		yield sub
-	}
+	yield* consumers(instance)
 }
 
 /**
- * Brings the mounted derived instances reached from the changed roots up to
- * date, then delivers to a snapshot of subscription registrations taken
- * before that evaluation, only for instances whose value changed: the
- * committed roots, and the derived instances whose version advanced. A
- * registration removed or replaced before its turn is skipped; one created
- * during evaluation or delivery (including a re-subscription by the same
- * callback) waits for a later notification.
+ * Takes the changed primitives from `changes`, reconciles the mounted derived
+ * instances they reach, then delivers to a snapshot of subscription
+ * registrations taken before that evaluation. A registration removed or
+ * replaced before its turn is skipped; one created during evaluation or
+ * delivery (including a re-subscription by the same callback) waits for a
+ * later notification.
  */
-function propagateChanges(state: StoreState, roots: Instance<any>[]) {
+function propagateChanges(state: StoreState, changes: Set<Instance<any>>) {
 	const affected = new Set<Instance<any>>()
 	const reconciles = new Set<Instance<any>>()
-	for (const root of roots) invalidate(state, root, affected, reconciles)
+	for (const root of changes) collect(state, root, affected, reconciles)
+	changes.clear()
 	const deliveries: Delivery[] = []
 	for (const instance of affected) {
 		const { subscriptions } = instance
 		if (subscriptions)
-			for (const [callback, registration] of subscriptions)
-				deliveries.push({
-					instance,
-					callback,
-					registration,
-					version: instance.version,
-				})
+			deliveries.push({ instance, registrations: [...subscriptions] })
 	}
 	for (const instance of reconciles) reconcile(state, instance, reconciles)
-	const committed = new Set(roots)
-	for (const { instance, callback, registration, version } of deliveries) {
+	for (const { instance, registrations } of deliveries) {
 		isoAssert(instance.subscriptions)
-		if (
-			instance.subscriptions.get(callback) === registration &&
-			(committed.has(instance) || instance.version !== version)
-		) {
+		let changed: boolean | undefined
+		for (const [callback, registration] of registrations) {
+			if (instance.subscriptions.get(callback) !== registration) continue
+			changed ??= advanceBaseline(state, instance)
+			if (!changed) break
 			countOperation(state, 'notifications', instance.symbol)
 			callback()
 		}
 	}
+}
+
+function advanceBaseline(state: StoreState, instance: Instance<any>) {
+	const value = peekInstance(state, instance)
+	if (Object.is(value, instance.baseline)) return false
+	instance.baseline = value
+	return true
 }
 
 function mounting(
@@ -178,7 +173,11 @@ function runEffect(
 			return
 		previous.active = false
 	}
-	const lifecycle: MountLifecycle = { children: [], active: true }
+	const lifecycle: EffectLifecycle = {
+		children: [],
+		active: true,
+		observed: new Map(),
+	}
 	instance.effectLifecycle = lifecycle
 	countOperation(state, 'effects', instance.symbol)
 	resetDependencies(instance)
@@ -188,11 +187,13 @@ function runEffect(
 		peekInstance(state, dep)
 		if (lifecycle.active) {
 			if (!hasMountedDependency(instance, dep)) link(state, instance, dep)
-			dropPendingValues(state)
 			settle(state, mounts, false)
 		}
 		const value = peekInstance(state, dep)
-		if (lifecycle.active) recordDependency(instance, dep, dep.version)
+		if (lifecycle.active) {
+			recordDependency(instance, dep, dep.version)
+			lifecycle.observed.set(dep, value)
+		}
 		return value
 	}) as Read
 	associateUntrackedRead(read, state.read)
@@ -209,30 +210,30 @@ function runEffect(
 export function flush(state: StoreState) {
 	const { tasks } = state
 	isoAssert(tasks, 'unexpected call to flush')
-	const { mounts, primitives, effects, pendingFamilyEvictions } = tasks
+	const { mounts, changes, effects, pendingFamilyEvictions } = tasks
 	state.tasks = undefined
 	state.phase.mounts = mounts
 	state.phase.effects = effects
 	state.phase.familyEvictions = pendingFamilyEvictions
+	// Stryker disable next-line ArrayDeclaration: a seeded string fails isPendingTeardown, so it only makes settle run one extra drainTeardowns that tears down nothing
 	state.phase.teardowns = []
 	state.phase.droppedEdges = []
-	applyUpdates(state, primitives)
+	propagateChanges(state, changes)
 	settle(state, mounts, true)
 	for (const instance of effects) {
 		effects.delete(instance)
 		if (instance.mountCount > 0 && !isOrphaned(instance)) {
-			let changed = !instance.effectLifecycle
-			for (const [dep, version] of dependencyVersions(instance)) {
-				peekInstance(state, dep)
-				if (dep.version !== version) changed = true
-			}
+			const lifecycle = instance.effectLifecycle
+			let changed = !lifecycle
+			if (lifecycle)
+				for (const [dep, value] of lifecycle.observed)
+					if (!Object.is(peekInstance(state, dep), value)) changed = true
 			if (changed) {
 				state.phase.runningEffect = instance
 				runEffect(state, instance, mounts)
 				state.phase.runningEffect = undefined
 			}
 		}
-		dropPendingValues(state)
 		settle(state, mounts, true)
 	}
 	state.phase.effects = undefined
@@ -244,24 +245,7 @@ export function flush(state: StoreState) {
 	resolveSettled(state)
 }
 
-function applyUpdates(state: StoreState, pending: Map<Instance<any>, any>) {
-	dropPendingValues(state)
-	while (pending.size > 0) {
-		const updates = [...pending]
-		pending.clear()
-		const changed: Instance<any>[] = []
-		for (const [instance, next] of updates)
-			if (!Object.is(next, instance.value)) {
-				instance.value = next
-				publishChange(state, instance)
-				changed.push(instance)
-			}
-		propagateChanges(state, changed)
-	}
-}
-
 type MountWalk = {
-	mountWrites: Map<Instance<any>, any> | undefined
 	visited: Set<Instance<any>>
 	visiting: Set<Instance<any>>
 	revision: number
@@ -288,7 +272,7 @@ function* walkMount(
 	}
 	let dependencyRequestedRewalk = false
 	while (true) {
-		isoAssert(node.freshness.type === 'clean')
+		peekInstance(state, node)
 		let rewalk = false
 		for (const dep of dependencies(node)) {
 			if (yield dep) {
@@ -303,12 +287,11 @@ function* walkMount(
 	mounts.delete(node)
 	const before = state.mountRevision
 	if (!node.mountLifecycle) {
-		walk.mountWrites ??= new Map()
-		isoAssert(walk.mountWrites.size === 0)
-		state.phase.mountWrites = walk.mountWrites
+		const changes = new Set<Instance<any>>()
+		state.phase.changes = changes
 		mount(state, node)
-		state.phase.mountWrites = undefined
-		applyUpdates(state, walk.mountWrites)
+		state.phase.changes = undefined
+		propagateChanges(state, changes)
 	}
 	walk.visiting.delete(node)
 	if (before !== state.mountRevision) return true
@@ -320,15 +303,17 @@ function* walkMount(
  * Mounts retained dependencies before their consumers, including dependencies
  * below already-mounted nodes. Completed walks are shared until a write or
  * retention change invalidates them. A later root can still unlink and clean up
- * a dependency mounted earlier in the same flush. A node still mounted is
- * clean: `retain` validates it, and every later commit reconciles the mounted
- * instances it reaches before the walk resumes. A commit can also release the
- * node being walked, which ends its walk.
+ * a dependency mounted earlier in the same flush. The changes an `onMount`
+ * makes are propagated as soon as it returns, which reconciles the mounted
+ * instances they reach before the walk resumes. The walk still reads each node
+ * before its dependencies, since a write made by a subscriber or an effect
+ * leaves the mounted derived instances it reaches stale until the next flush,
+ * and recomputing one can change its dependencies. A change can also release
+ * the node being walked, which ends its walk.
  */
 function settleMount(state: StoreState, mounts: Set<Instance<any>>) {
 	if (mounts.size === 0) return
 	const walk: MountWalk = {
-		mountWrites: undefined,
 		visited: new Set(),
 		visiting: new Set(),
 		revision: state.mountRevision,
@@ -369,7 +354,9 @@ function* reconcileInstance(
 ) {
 	if (!reconciles.delete(instance)) return
 	yield* Array.from(consumers(instance))
-	if (instance.mountCount > 0) peekInstance(state, instance)
+	if (instance.mountCount === 0) return
+	peekInstance(state, instance)
+	syncMountedDeps(state, instance)
 }
 
 /**

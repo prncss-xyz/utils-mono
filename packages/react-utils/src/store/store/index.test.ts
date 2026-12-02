@@ -173,7 +173,7 @@ describe('Store', () => {
 		)
 	})
 
-	it('shows public reads and getters committed values while setters compose against pending writes', async () => {
+	it('shows writes to public reads, getters and setters at once while subscribers wait for the flush', async () => {
 		const count = primitiveAtom(0)
 		const increment = derivedAtom(null, (read, write) =>
 			write(count, read(count) + 1),
@@ -187,15 +187,15 @@ describe('Store', () => {
 		})
 		await flushMicrotask()
 		store.send(count, 1)
-		expect(store.peek(count)).toBe(0)
+		expect(store.peek(count)).toBe(1)
 		store.send(increment)
-		expect(store.peek(count)).toBe(0)
-		expect(store.peek(doubled)).toBe(0)
-		await flushMicrotask()
 		expect(store.peek(count)).toBe(2)
-		expect(seen).toEqual([2])
+		expect(store.peek(doubled)).toBe(4)
+		expect(seen).toEqual([])
 		await flushMicrotask()
+		expect(seen).toEqual([2])
 		expect(store.peek(count)).toBe(10)
+		await flushMicrotask()
 		expect(seen).toEqual([2, 10])
 	})
 

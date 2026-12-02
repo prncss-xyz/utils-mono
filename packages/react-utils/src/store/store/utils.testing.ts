@@ -35,7 +35,6 @@ export type OperationCounts = Record<Operation, number>
 export function createOperationCounts(): OperationCounts {
 	return {
 		getters: 0,
-		pendingGetters: 0,
 		invalidations: 0,
 		validations: 0,
 		notifications: 0,
@@ -116,7 +115,6 @@ export function createStubState(): StoreState {
 	return createState({
 		read: (() => {}) as never,
 		write: (() => {}) as never,
-		readPending: (() => {}) as never,
 		scheduleFlush: () => {},
 	})
 }

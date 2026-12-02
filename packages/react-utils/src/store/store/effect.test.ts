@@ -297,6 +297,26 @@ describe('effect atoms', () => {
 		expect(events).toEqual(['a', '~a'])
 	})
 
+	it('keeps the dependencies a running effect read when its body retains it again', async () => {
+		const source = primitiveAtom(0)
+		const runs = vi.fn()
+		const store = createStore()
+		const disposers: (() => void)[] = []
+		let retainedAgain = false
+		const effect: EffectAtom = effectAtom((read) => {
+			runs(read(source))
+			if (retainedAgain) return
+			retainedAgain = true
+			disposers.push(store.mountEffect(effect))
+		})
+		disposers.push(store.mountEffect(effect))
+		await flushMicrotask()
+		store.send(source, 1)
+		await flushMicrotask()
+		expect(runs.mock.calls).toEqual([[0], [1]])
+		for (const dispose of disposers) dispose()
+	})
+
 	it('shares one instance across independent idempotent external and owner references', async () => {
 		const count = primitiveAtom(0)
 		const cleanup = vi.fn()
@@ -526,7 +546,7 @@ describe('effect atoms', () => {
 		expect(flush).toThrow('requires an effect atom')
 	})
 
-	it('writes atoms, derived atoms and families in the following flush', async () => {
+	it('writes atoms, derived atoms and families at once and notifies in the following flush', async () => {
 		const target = primitiveAtom(0)
 		const doubled = derivedAtom(
 			(read) => read(target) * 2,
@@ -534,6 +554,8 @@ describe('effect atoms', () => {
 		)
 		const values = atomFamily((_key: string) => primitiveAtom(0))
 		const store = createStore()
+		const notify = vi.fn()
+		store.subscribe(doubled, notify)
 		const unmount = store.mountEffect(
 			effectAtom(
 				() => undefined,
@@ -545,10 +567,12 @@ describe('effect atoms', () => {
 			),
 		)
 		await flushMicrotask()
-		expect(store.peek(target)).toBe(0)
-		await flushMicrotask()
+		expect(store.peek(target)).toBe(3)
 		expect(store.peek(doubled)).toBe(6)
 		expect(store.peek(values, 'key')).toBe(1)
+		expect(notify).not.toHaveBeenCalled()
+		await flushMicrotask()
+		expect(notify).toHaveBeenCalledOnce()
 		unmount()
 	})
 
@@ -752,6 +776,52 @@ describe('effect atoms', () => {
 			'consumer unmount',
 			'source unmount',
 		])
+	})
+
+	it('does not rerun when its dependencies return to the values of its previous run', async () => {
+		const source = primitiveAtom(0)
+		const parity = derivedAtom((read) => read(source) % 2)
+		const runs = vi.fn()
+		const store = createStore()
+		store.mountEffect(
+			effectAtom((read) => {
+				runs(read(source), read(parity))
+			}),
+		)
+		await flushMicrotask()
+		store.send(source, 1)
+		expect(store.peek(parity)).toBe(1)
+		store.send(source, 0)
+		expect(store.peek(parity)).toBe(0)
+		await flushMicrotask()
+		expect(runs.mock.calls).toEqual([[0, 0]])
+		store.send(source, 1)
+		expect(store.peek(parity)).toBe(1)
+		await flushMicrotask()
+		expect(runs.mock.calls).toEqual([
+			[0, 0],
+			[1, 1],
+		])
+	})
+
+	it('runs once with a value a subscriber wrote earlier in its flush', async () => {
+		const trigger = primitiveAtom(0)
+		const target = primitiveAtom(0)
+		const runs = vi.fn()
+		const store = createStore()
+		store.subscribe(trigger, () => store.send(target, (value) => value + 10))
+		store.mountEffect(
+			effectAtom((read) => {
+				runs(read(target))
+			}),
+		)
+		await flushMicrotask()
+		store.send(trigger, 1)
+		store.send(target, 1)
+		await flushMicrotask()
+		expect(runs.mock.calls).toEqual([[0], [11]])
+		await flushMicrotask()
+		expect(runs.mock.calls).toEqual([[0], [11]])
 	})
 
 	it('settles a diamond once per batch before its observing effect', async () => {

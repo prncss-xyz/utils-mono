@@ -1,9 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import {
 	atomFamily,
 	derivedAtom,
-	effectAtom,
 	primitiveAtom,
 	TRANSIENT,
 	type AtomSymbol,
@@ -14,7 +13,6 @@ import {
 	countsByName,
 	createStore,
 	flushMicrotask,
-	inspect,
 } from './utils.testing'
 
 /**
@@ -47,50 +45,39 @@ const eachDiamondNode = (evaluations: number) => ({
 	top: evaluations,
 })
 
-describe('pending reads', () => {
-	it('runs each getter of a diamond once across repeated reads', async () => {
-		const source = primitiveAtom(0)
-		const top = diamond(source)
-		const store = createStore()
-		expect(store.peek(top)).toBe(1)
-		const instrumentation = countOperations(store)
-		const reads: number[] = []
-		const setter = derivedAtom(null, (read, write) => {
-			write(source, 1)
-			reads.push(read(top), read(top), read(top))
-		})
-		store.send(setter)
-		expect(reads).toEqual([41, 41, 41])
-		expect(countsByName(instrumentation, 'pendingGetters')).toEqual(
-			eachDiamondNode(1),
-		)
-		expect(store.peek(top)).toBe(1)
-		await flushMicrotask()
-		expect(store.peek(top)).toBe(41)
-	})
-
-	it('recomputes a diamond read after each write', async () => {
-		const source = primitiveAtom(0)
-		const top = diamond(source)
-		const store = createStore()
-		expect(store.peek(top)).toBe(1)
-		const instrumentation = countOperations(store)
-		const reads: number[] = []
-		const setter = derivedAtom(null, (read, write) => {
-			write(source, 1)
-			reads.push(read(top))
-			write(source, 2)
-			reads.push(read(top))
-		})
-		store.send(setter)
-		expect(reads).toEqual([41, 81])
-		expect(countsByName(instrumentation, 'pendingGetters')).toEqual(
-			eachDiamondNode(2),
-		)
-		expect(store.peek(top)).toBe(1)
-		await flushMicrotask()
-		expect(store.peek(top)).toBe(81)
-	})
+describe('immediate reads', () => {
+	it.each([
+		{ title: 'unread', subscribed: false, notifications: 0 },
+		{ title: 'subscribed', subscribed: true, notifications: 1 },
+	])(
+		'shows a write at once to peek, resolved handles, families and $title derived atoms',
+		async ({ subscribed, notifications }) => {
+			const count = primitiveAtom(0)
+			const members = atomFamily((_key: string) => primitiveAtom(0))
+			const doubled = derivedAtom((read) => read(count) * 2)
+			const store = createStore()
+			const notify = vi.fn()
+			if (subscribed) store.subscribe(doubled, notify)
+			await flushMicrotask()
+			const handle = store.resolve(count)
+			const member = store.resolve(members, 'key')
+			store.send(count, 1)
+			expect([store.peek(count), handle.peek(), store.peek(doubled)]).toEqual([
+				1, 1, 2,
+			])
+			handle.send((value) => value + 1)
+			member.send(5)
+			expect([
+				store.peek(count),
+				store.peek(doubled),
+				store.peek(members, 'key'),
+				member.peek(),
+			]).toEqual([2, 4, 5, 5])
+			expect(notify).not.toHaveBeenCalled()
+			await flushMicrotask()
+			expect(notify).toHaveBeenCalledTimes(notifications)
+		},
+	)
 
 	it.each([
 		['transient', TRANSIENT, 3],
@@ -118,7 +105,7 @@ describe('pending reads', () => {
 			})
 			store.send(setter)
 			expect(reads).toEqual([4, 4, 2])
-			expect(countsByName(instrumentation, 'pendingGetters')).toEqual({
+			expect(countsByName(instrumentation, 'getters')).toEqual({
 				member: memberEvaluations,
 				pair: 1,
 			})
@@ -142,11 +129,7 @@ describe('pending reads', () => {
 		const instrumentation = countOperations(store)
 		store.send(setter)
 		expect(reads).toEqual([41, 81, 81])
-		expect(countsByName(instrumentation, 'pendingGetters')).toEqual(
-			eachDiamondNode(2),
-		)
-		expect(store.peek(top)).toBe(1)
-		await flushMicrotask()
+		expect(countsByName(instrumentation, 'getters')).toEqual(eachDiamondNode(2))
 		expect(store.peek(top)).toBe(81)
 	})
 
@@ -165,61 +148,31 @@ describe('pending reads', () => {
 		expect(store.peek(recorded)).toBe(82)
 	})
 
-	it('runs each getter once for repeated reads made by a setter in a mount write', async () => {
+	it('runs each getter once for repeated reads made by onMount and a setter it calls', async () => {
 		const source = primitiveAtom(0)
 		const top = diamond(source)
 		const recorded = primitiveAtom(0)
 		const record = derivedAtom(null, (read, write) =>
 			write(recorded, read(top) + read(top)),
 		)
-		const committed: number[] = []
+		const seen: number[] = []
 		const mounted = primitiveAtom(0, {
 			onMount: (read, write) => {
 				write(source, 1)
 				write(record)
-				committed.push(read(top))
+				seen.push(read(top))
 			},
 		})
 		const store = createStore()
 		const instrumentation = countOperations(store)
 		store.subscribe(mounted, () => {})
 		await flushMicrotask()
-		expect(committed).toEqual([1])
-		expect(countsByName(instrumentation, 'pendingGetters')).toEqual(
-			eachDiamondNode(1),
-		)
+		expect(seen).toEqual([41])
+		expect(countsByName(instrumentation, 'getters')).toEqual(eachDiamondNode(1))
 		expect(store.peek(recorded)).toBe(82)
-		expect(store.peek(top)).toBe(41)
 	})
 
-	it('does not reuse values of pending writes queued before a mount write', async () => {
-		const source = primitiveAtom(0)
-		const top = diamond(source)
-		const other = primitiveAtom(0)
-		const reads: number[] = []
-		const writeAndRead = derivedAtom(null, (read, write, next: number) => {
-			write(source, next)
-			reads.push(read(top))
-		})
-		const mounted = primitiveAtom(0, {
-			onMount: (_read, write) => {
-				write(other, 1)
-				write(derivedAtom(null, (read) => reads.push(read(top))))
-			},
-		})
-		const store = createStore()
-		store.subscribe(source, () => store.send(writeAndRead, 2))
-		await flushMicrotask()
-		store.send(source, 1)
-		store.subscribe(mounted, () => {})
-		await flushMicrotask()
-		expect(reads).toEqual([81, 41])
-		expect(store.peek(top)).toBe(41)
-		await flushMicrotask()
-		expect(store.peek(top)).toBe(81)
-	})
-
-	it('does not reuse values that read a family member evicted since', async () => {
+	it('recomputes a value that read a family member evicted since', async () => {
 		let firstInstance = true
 		const members = atomFamily(
 			() => {
@@ -254,54 +207,30 @@ describe('pending reads', () => {
 		expect(reads).toEqual([6, 1])
 	})
 
-	it('reuses pending values read during delivery in the next effect but not across effects', async () => {
-		const root = primitiveAtom(0)
-		const other = primitiveAtom(0)
-		const doubled = derivedAtom((read) => read(other) * 2, null, {
-			name: 'doubled',
-		})
-		const reads: number[] = []
-		const readDoubled = derivedAtom(null, (read) => reads.push(read(doubled)))
-		const store = createStore()
-		store.subscribe(root, () => {
-			store.send(other, 1)
-			store.send(readDoubled)
-		})
-		store.mountEffect(
-			effectAtom((read) => {
-				store.send(readDoubled)
-				read(root)
-				store.send(readDoubled)
-			}),
+	it('links a dependency a read adds to a subscribed atom at once and defers mounting it and releasing the dropped one to the flush', async () => {
+		const events: string[] = []
+		const resource = (name: string, initial: number) =>
+			primitiveAtom(initial, {
+				onMount: () => {
+					events.push(`${name} mount`)
+					return () => events.push(`${name} unmount`)
+				},
+			})
+		const selectSecond = primitiveAtom(false)
+		const first = resource('first', 1)
+		const second = resource('second', 10)
+		const picked = derivedAtom((read) =>
+			read(selectSecond) ? read(second) : read(first),
 		)
-		store.mountEffect(
-			effectAtom((read) => {
-				store.send(readDoubled)
-				read(root)
-			}),
-		)
-		await flushMicrotask()
-		reads.length = 0
-		const instrumentation = countOperations(store)
-		store.send(root, 1)
-		await flushMicrotask()
-		expect(reads).toEqual([2, 2, 2, 2])
-		expect(countsByName(instrumentation, 'pendingGetters')).toEqual({
-			doubled: 3,
-		})
-	})
-
-	it('drops pending values at commit when no committed value changes', async () => {
-		const source = primitiveAtom(0)
-		const top = diamond(source)
-		const setter = derivedAtom(null, (read, write) => {
-			write(source, 0)
-			read(top)
-		})
 		const store = createStore()
-		store.send(setter)
-		expect(inspect(store).pendingValues?.size).toBe(4)
+		store.subscribe(picked, () => {})
 		await flushMicrotask()
-		expect(inspect(store).pendingValues).toBeUndefined()
+		store.send(selectSecond, true)
+		expect(store.peek(picked)).toBe(10)
+		store.send(second, 20)
+		expect(store.peek(picked)).toBe(20)
+		expect(events).toEqual(['first mount'])
+		await flushMicrotask()
+		expect(events).toEqual(['first mount', 'second mount', 'first unmount'])
 	})
 })

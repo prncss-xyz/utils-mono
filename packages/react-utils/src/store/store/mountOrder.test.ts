@@ -327,6 +327,27 @@ describe('mount order within a flush', () => {
 
 			expect(order).toEqual(['W', 'X', 'R'])
 		})
+
+		it('mounts a dependency that a subscriber write gives a queued mount before it', async () => {
+			const order: string[] = []
+			const selectSecond = primitiveAtom(false)
+			const first = primitiveAtom(1)
+			const second = primitiveAtom(2, logMount(order, 'S'))
+			const picked = derivedAtom(
+				(read) => (read(selectSecond) ? read(second) : read(first)),
+				undefined,
+				logMount(order, 'P'),
+			)
+			const trigger = primitiveAtom(0)
+			const store = createStore()
+			store.subscribe(trigger, () => store.subscribe(picked, () => {}))
+			store.subscribe(trigger, () => store.send(selectSecond, true))
+			await flushMicrotask()
+			store.send(trigger, 1)
+			await flushMicrotask()
+
+			expect(order).toEqual(['S', 'P'])
+		})
 	})
 
 	describe('release bookkeeping', () => {
@@ -1070,9 +1091,10 @@ describe('mount order within a flush', () => {
 				write(source, 1)
 			},
 		})
-		const released = derivedAtom((read) =>
+		const releasedGetter = vi.fn((read: Read) =>
 			read(flag) ? read(writer) + read(source) : read(source),
 		)
+		const released = derivedAtom(releasedGetter)
 		const consumer = derivedAtom((read) =>
 			read(source) === 0 ? read(released) : -1,
 		)
@@ -1089,5 +1111,6 @@ describe('mount order within a flush', () => {
 		expect(seen).toEqual([-1])
 		expect(mountCount(store, released)).toBe(0)
 		expect(mountCount(store, writer)).toBe(0)
+		expect(releasedGetter).toHaveBeenCalledTimes(2)
 	})
 })

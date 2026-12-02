@@ -254,7 +254,7 @@ scenario('equal-valued derived: 1,000 consumers', (counts) => {
 	}
 })
 
-scenario('pending reads: 10 derived atoms', (counts) => {
+scenario('setter reads: 10 derived atoms', (counts) => {
 	const store = createStore()
 	const roots = Array.from({ length: 10 }, () => primitiveAtom(0))
 	const derived = roots.map((root) =>
@@ -279,7 +279,7 @@ scenario('pending reads: 10 derived atoms', (counts) => {
 		read: () => store.peek(result),
 		verify: (value) => expect(value).toBe(next * 20),
 		dispose: () => {},
-		operations: { pendingGetters: 10, invalidations: 11 },
+		operations: { getters: 10, invalidations: 11, validations: 10 },
 	}
 })
 
@@ -374,7 +374,7 @@ scenario('many stores: diamond over 100 stores', (counts) =>
 	diamond(counts, 100),
 )
 
-scenario('pending reads: 21-node layered graph, read twice', () => {
+scenario('setter reads: 21-node layered graph, read twice', () => {
 	const store = createStore()
 	const root = primitiveAtom(0)
 	const top = layeredGraph(root)
@@ -391,7 +391,7 @@ scenario('pending reads: 21-node layered graph, read twice', () => {
 		read: () => store.peek(result),
 		verify: (value) => expect(value).toBe(next * 2_048),
 		dispose: () => {},
-		operations: { pendingGetters: 21, invalidations: 2 },
+		operations: { getters: 21, invalidations: 2, validations: 21 },
 	}
 })
 

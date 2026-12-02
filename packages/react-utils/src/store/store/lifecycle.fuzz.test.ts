@@ -116,7 +116,11 @@ type Graph = Value<typeof graph>
  * reads until cleanup; value intermediates retain only their current
  * dependencies. Every resource has a balanced lifetime and is never released
  * while a mounted consumer, or the roots taken together, reach it both before
- * and after the flush. The roots are the reads of every live effect, those of
+ * and after the flush. Writes apply at once, so before a flush a value root
+ * reaches what it read when it was subscribed or at the end of the previous
+ * flush, whichever is later, and effects what they read at the end of that
+ * flush. A peek in between, which may recompute a mounted node, runs no
+ * lifecycle callback. The roots are the reads of every live effect, those of
  * subscribed effects that have not run yet while flushing, and the subscribed
  * nodes that are not effects, so a disposed effect stays a root until its
  * cleanup runs. A live effect's direct reads are also checked against each
@@ -130,10 +134,13 @@ async function run(
 	operations: Value<typeof scenario>['operations'],
 ) {
 	const primitiveCount = graph.primitives.length
-	const committed = graph.primitives.map(({ initial }) => initial)
-	let prior = [...committed]
-	const pending = new Map<number, number>()
-	const subscriptions: { node: number; dispose: () => void }[] = []
+	const current = graph.primitives.map(({ initial }) => initial)
+	let prior = [...current]
+	const subscriptions: {
+		node: number
+		values: number[]
+		dispose: () => void
+	}[] = []
 	const log: string[] = []
 	const steps: string[] = []
 	const liveMounts = new Set<number>()
@@ -145,36 +152,36 @@ async function run(
 		node < primitiveCount
 			? graph.primitives[node]!
 			: graph.derived[node - primitiveCount]!
-	const value = (node: number, values = committed): number => {
+	const value = (node: number, values = current): number => {
 		if (node < primitiveCount) return values[node]!
 		const { a, b, c, modulus } = graph.derived[node - primitiveCount]!
 		return value(a, values) % modulus === 0
 			? value(b, values)
 			: value(c, values) % modulus
 	}
-	const direct = (node: number, values = committed): number[] => {
+	const direct = (node: number, values = current): number[] => {
 		if (node < primitiveCount) return []
 		const { a, b, c, modulus } = graph.derived[node - primitiveCount]!
 		return [a, value(a, values) % modulus === 0 ? b : c]
 	}
-	const effectReads = (node: number, values = committed) =>
+	const effectReads = (node: number, values = current) =>
 		node >= primitiveCount && graph.derived[node - primitiveCount]!.inlined
 			? direct(node, values)
 			: [node]
-	const rootReads = (values = committed) => {
-		const valueRoots = subscriptions
-			.filter(({ node }) => !spec(node).effect)
-			.map(({ node }) => node)
-		const effectRoots = new Set(liveEffects.keys())
+	const valueRoots = () =>
+		subscriptions.filter(({ node }) => !spec(node).effect)
+	const effectRoots = () => {
+		const roots = new Set(liveEffects.keys())
 		if (flushing)
 			for (const { node } of subscriptions)
-				if (spec(node).effect) effectRoots.add(node)
-		return [
-			...valueRoots,
-			...[...effectRoots].flatMap((node) => effectReads(node, values)),
-		]
+				if (spec(node).effect) roots.add(node)
+		return [...roots]
 	}
-	const closure = (roots: Iterable<number>, values = committed) => {
+	const rootReads = (values = current) => [
+		...valueRoots().map(({ node }) => node),
+		...effectRoots().flatMap((node) => effectReads(node, values)),
+	]
+	const closure = (roots: Iterable<number>, values = current) => {
 		const found = new Set<number>()
 		const visit = (node: number) => {
 			if (found.has(node)) return
@@ -184,6 +191,12 @@ async function run(
 		for (const root of roots) visit(root)
 		return found
 	}
+	const reachedBefore = (target: number) =>
+		closure(
+			effectRoots().flatMap((node) => effectReads(node, prior)),
+			prior,
+		).has(target) ||
+		valueRoots().some(({ node, values }) => closure([node], values).has(target))
 	const child = (key: string) =>
 		effectAtom(() => {
 			if (liveChildren.has(key)) violations.push(`${key} set up twice`)
@@ -215,10 +228,7 @@ async function run(
 						return () => {
 							if (liveChildren.has(`mount ${node}`))
 								violations.push(`child outlived mount n${node}`)
-							if (
-								closure(rootReads()).has(node) &&
-								closure(rootReads(prior), prior).has(node)
-							)
+							if (closure(rootReads()).has(node) && reachedBefore(node))
 								violations.push(
 									`n${node} released while roots reach it before and after the flush`,
 								)
@@ -287,12 +297,11 @@ async function run(
 	const report = (label: string) =>
 		`${label}\nsteps:\n${steps.join('\n')}\nlog:\n${log.join('\n')}`
 	const commit = async () => {
-		for (const [node, next] of pending) committed[node] = next
-		pending.clear()
 		flushing = true
 		await flushMicrotask()
 		flushing = false
-		prior = [...committed]
+		prior = [...current]
+		for (const subscription of subscriptions) subscription.values = prior
 	}
 	const check = (settled: boolean, label: string) => {
 		const reachable = closure(rootReads())
@@ -327,11 +336,12 @@ async function run(
 		switch (operation.type) {
 			case 'write':
 				store.send(nodes[operation.primitive]!, operation.value)
-				pending.set(operation.primitive, operation.value)
+				current[operation.primitive] = operation.value
 				break
 			case 'subscribe':
 				subscriptions.push({
 					node: operation.node,
+					values: [...current],
 					dispose: spec(operation.node).effect
 						? store.mountEffect(effects[operation.node]!)
 						: store.subscribe(nodes[operation.node]!, () => {}),
@@ -339,7 +349,11 @@ async function run(
 				break
 			case 'unsubscribeOnChange': {
 				if (spec(operation.primitive).effect) break
-				const entry = { node: operation.primitive, dispose: () => {} }
+				const entry = {
+					node: operation.primitive,
+					values: [...current],
+					dispose: () => {},
+				}
 				entry.dispose = store.subscribe(nodes[operation.primitive]!, () => {
 					const self = subscriptions.indexOf(entry)
 					if (self < 0) {
@@ -982,6 +996,90 @@ const effectConsumerExample: Value<typeof scenario> = {
 	],
 }
 
+/**
+ * Shrunk case: once P0 flips, n7 reaches n1 through n2, and n7 is subscribed
+ * again while still stale; disposing the effect that read n1 must not unmount
+ * n1, since subscribing reads n7 and so links n1 at once.
+ */
+const resubscribedReaderExample: Value<typeof scenario> = {
+	graph: {
+		primitives: [{ initial: 0, effect: false, mount: true }],
+		derived: [
+			{
+				a: 0,
+				b: 0,
+				c: 0,
+				modulus: 2,
+				effect: true,
+				mount: false,
+				inlined: false,
+			},
+			{
+				a: 0,
+				b: 0,
+				c: 1,
+				modulus: 3,
+				effect: false,
+				mount: true,
+				inlined: false,
+			},
+			{
+				a: 2,
+				b: 2,
+				c: 1,
+				modulus: 2,
+				effect: false,
+				mount: true,
+				inlined: false,
+			},
+			{
+				a: 0,
+				b: 0,
+				c: 0,
+				modulus: 2,
+				effect: true,
+				mount: false,
+				inlined: true,
+			},
+			{
+				a: 0,
+				b: 1,
+				c: 2,
+				modulus: 2,
+				effect: true,
+				mount: false,
+				inlined: false,
+			},
+			{
+				a: 0,
+				b: 2,
+				c: 1,
+				modulus: 2,
+				effect: false,
+				mount: false,
+				inlined: true,
+			},
+			{
+				a: 3,
+				b: 6,
+				c: 1,
+				modulus: 2,
+				effect: false,
+				mount: false,
+				inlined: false,
+			},
+		],
+	},
+	operations: [
+		{ type: 'subscribe', node: 7 },
+		{ type: 'subscribe', node: 1 },
+		{ type: 'yield' },
+		{ type: 'write', primitive: 0, value: 1 },
+		{ type: 'subscribe', node: 7 },
+		{ type: 'unsubscribe', slot: 46 },
+	],
+}
+
 it('keeps effect and mount lifecycles balanced and ordered across random graphs', async () => {
 	await fc.assert(
 		fc.asyncProperty(scenario, ({ graph, operations }) =>
@@ -998,6 +1096,7 @@ it('keeps effect and mount lifecycles balanced and ordered across random graphs'
 				[lateLinkedReaderExample],
 				[deferredTeardownOrderExample],
 				[effectConsumerExample],
+				[resubscribedReaderExample],
 			],
 		},
 	)

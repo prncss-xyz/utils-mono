@@ -37,9 +37,9 @@ describe('setter argument tuples', () => {
 		store.send(update, 2, 3)
 		store.resolve(update).send(3, 4)
 		store.send(nested, 1, 5)
-		expect(store.peek(count)).toBe(1)
-		await flushMicrotask()
 		expect(store.peek(count)).toBe(24)
+		expect(notify).not.toHaveBeenCalled()
+		await flushMicrotask()
 		expect(notify).toHaveBeenCalledOnce()
 	})
 

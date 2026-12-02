@@ -78,7 +78,6 @@ it('matches a reference evaluation across random derived graphs', async () => {
 				)
 			}
 			const expected = [...graph.primitives]
-			const pending = new Map<number, number>()
 			const reference = (index: number): number => {
 				if (index < primitives.length) return expected[index]!
 				const { a, b, c, modulus } = graph.derived[index - primitives.length]!
@@ -96,7 +95,7 @@ it('matches a reference evaluation across random derived graphs', async () => {
 					switch (operation.type) {
 						case 'write':
 							store.send(primitives[operation.primitive]!, operation.value)
-							pending.set(operation.primitive, operation.value)
+							expected[operation.primitive] = operation.value
 							break
 						case 'subscribe':
 							unsubscribes.push(
@@ -116,8 +115,6 @@ it('matches a reference evaluation across random derived graphs', async () => {
 							break
 						case 'yield':
 							await flushMicrotask()
-							for (const [index, next] of pending) expected[index] = next
-							pending.clear()
 							break
 						case 'read': {
 							for (const [index, primitive] of primitives.entries())

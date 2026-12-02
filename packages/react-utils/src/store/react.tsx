@@ -9,6 +9,7 @@ import {
 } from 'react'
 
 import { isoAssert } from '../functions'
+import { snapshotOf } from './snapshot'
 import {
 	createStore,
 	type AtomFamily,
@@ -70,9 +71,18 @@ function useResolvedAtom<V, Key, Args extends unknown[]>(
 function useResolvedAtomValue<V, Args extends unknown[]>(
 	atom: ResolvedAtom<V, Args>,
 ) {
-	return useSyncExternalStore(atom.subscribe, atom.peek, atom.peek)
+	const snapshot = snapshotOf(atom)
+	return useSyncExternalStore(atom.subscribe, snapshot, snapshot)
 }
 
+/**
+ * Returns the atom's value and re-renders when its subscribers are notified.
+ * While the atom has subscribers, from this hook or elsewhere, it renders their
+ * baseline, the value last delivered to them (see `Subscribe`); otherwise it
+ * renders the current value. A render between a write and the flush that
+ * observes it therefore keeps the delivered value, and a change that returns
+ * to it before that flush renders nothing new.
+ */
 export function useAtomValue<V, Key, Args extends unknown[]>(
 	atom: AtomFamily<V, Key, Args>,
 	...key: KeyArg<Key>
@@ -131,6 +141,7 @@ export function useSetAtom<V, Key, Args extends unknown[]>(
 	}
 }
 
+/** Returns the value `useAtomValue` renders and the atom's setter. */
 export function useAtom<V, Key, Args extends unknown[]>(
 	atom: AtomFamily<V, Key, Args>,
 	...key: KeyArg<Key>

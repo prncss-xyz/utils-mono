@@ -9,6 +9,7 @@ import {
 	type ResolvedAtom,
 	type Write,
 } from '../atoms'
+import { associateSnapshot } from '../snapshot'
 import { peekInstance, retain, release } from './engine'
 import { flush } from './flush'
 import { getInstance, getEffectInstance } from './registry'
@@ -19,7 +20,7 @@ import {
 	whenSettled,
 } from './state'
 import { type Instance } from './types'
-import { readPending, sendInstance, dispatch } from './write'
+import { sendInstance, dispatch } from './write'
 
 export function createRuntime(hydrate: Hydrate = []): {
 	store: Store
@@ -37,7 +38,6 @@ export function createRuntime(hydrate: Hydrate = []): {
 			assertOutsideGetter(state)
 			dispatch(state, symbol, rest)
 		}) as Write,
-		readPending: ((symbol, key) => readPending(state, symbol, key)) as Read,
 		scheduleFlush: () => queueMicrotask(() => flush(state)),
 	})
 	for (const [symbol, ...rest] of hydrate)
@@ -75,6 +75,11 @@ export function createRuntime(hydrate: Hydrate = []): {
 	return { store, state }
 }
 
+/**
+ * Every subscription reads the instance after retaining it, so a stale instance
+ * that was already mounted links its current dependencies at once. The first
+ * subscription keeps that read as the notification baseline.
+ */
 function subscribeInstance<S>(
 	state: StoreState,
 	instance: Instance<S>,
@@ -82,6 +87,7 @@ function subscribeInstance<S>(
 ) {
 	assertOutsideGetter(state)
 	const subscriptions = (instance.subscriptions ??= new Map())
+	const unobserved = subscriptions.size === 0
 	let registration = subscriptions.get(notify)
 	if (!registration) {
 		registration = { references: 0 }
@@ -89,6 +95,8 @@ function subscribeInstance<S>(
 	}
 	registration.references++
 	retain(state, instance)
+	const value = peekInstance(state, instance)
+	if (unobserved) instance.baseline = value
 	let active = true
 	return () => {
 		if (!active) return
@@ -105,31 +113,29 @@ function resolve<S, Key, Args extends unknown[]>(
 ): ResolvedAtom<S, Args> {
 	const instance = getInstance(state, symbol, key)
 	if (instance.handle) return instance.handle
-	if (symbol.type !== 'family' || symbol.retention.type === 'transient') {
-		return (instance.handle = {
-			peek: () => {
-				assertOutsideGetter(state)
-				return peekInstance(state, instance)
-			},
-			send: (...args) => {
-				assertOutsideGetter(state)
-				sendInstance(state, instance, args)
-			},
-			subscribe: (notify) => subscribeInstance(state, instance, notify),
-		})
-	}
-	return (instance.handle = {
+	const current =
+		symbol.type !== 'family' || symbol.retention.type === 'transient'
+			? () => instance
+			: () => getInstance(state, symbol, key)
+	instance.handle = {
 		peek: () => {
 			assertOutsideGetter(state)
-			return peekInstance(state, getInstance(state, symbol, key))
+			return peekInstance(state, current())
 		},
 		send: (...args) => {
 			assertOutsideGetter(state)
-			sendInstance(state, getInstance(state, symbol, key), args)
+			sendInstance(state, current(), args)
 		},
-		subscribe: (notify) =>
-			subscribeInstance(state, getInstance(state, symbol, key), notify),
-	})
+		subscribe: (notify) => subscribeInstance(state, current(), notify),
+	}
+	associateSnapshot(instance.handle, () => snapshot(state, current()))
+	return instance.handle
+}
+
+function snapshot<S>(state: StoreState, instance: Instance<S>): S {
+	return instance.subscriptions?.size
+		? instance.baseline
+		: peekInstance(state, instance)
 }
 
 function subscribe<S, Key, Args extends unknown[]>(

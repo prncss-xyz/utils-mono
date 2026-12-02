@@ -60,7 +60,7 @@ const operation = fc.oneof(
 type Subscriber = { calls: number; expected: number }
 type Entry = {
 	value: string
-	pending: string | undefined
+	baseline: string | undefined
 	references: number
 	eviction: 'none' | 'queued' | { deadline: number }
 	handle: Handle | undefined
@@ -72,6 +72,9 @@ type Entry = {
  * queued for eviction, a first mount or a write cancels that, the last release
  * queues it again, and eviction removes it in the next microtask (TTL 0) or
  * after the TTL has elapsed. Kept handles re-resolve to the current member.
+ * Writes are visible at once. Each flush notifies the subscribers of a member
+ * whose value differs from its baseline: the value it last notified, or held
+ * when its first subscription was added.
  */
 async function run(
 	TTL: number,
@@ -109,7 +112,7 @@ async function run(
 
 	const newEntry = (key: number, eviction: Entry['eviction']): Entry => ({
 		value: `${key}#${++modelCreations}`,
-		pending: undefined,
+		baseline: undefined,
 		references: 0,
 		eviction,
 		handle: undefined,
@@ -189,7 +192,7 @@ async function run(
 					const next = `v${++counter}`
 					if (real) real.send(next)
 					else store.send(family, { id: key }, next)
-					entry.pending = next
+					entry.value = next
 					entry.eviction = 'none'
 					break
 				}
@@ -200,7 +203,10 @@ async function run(
 					const dispose = real
 						? real.subscribe(notify)
 						: store.subscribe(family, { id: key }, notify)
-					if (entry.references === 0) entry.eviction = 'none'
+					if (entry.references === 0) {
+						entry.eviction = 'none'
+						entry.baseline = entry.value
+					}
 					entry.references++
 					entry.subscribers.push(subscriber)
 					subscriptions.push({ entry, subscriber, dispose })
@@ -242,13 +248,10 @@ async function run(
 					break
 				}
 				case 'yield': {
-					for (const entry of [...entries.values(), ...transientEntries])
-						if (entry.pending !== undefined) {
-							if (entry.pending !== entry.value)
-								for (const subscriber of entry.subscribers)
-									subscriber.expected++
-							entry.value = entry.pending
-							entry.pending = undefined
+					for (const entry of new Set(subscriptions.map(({ entry }) => entry)))
+						if (entry.value !== entry.baseline) {
+							entry.baseline = entry.value
+							for (const subscriber of entry.subscribers) subscriber.expected++
 						}
 					for (const [key, entry] of entries)
 						if (entry.eviction === 'queued')

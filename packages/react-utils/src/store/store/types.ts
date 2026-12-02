@@ -28,13 +28,15 @@ export type MountLifecycle = {
 	active: boolean
 }
 
+export type EffectLifecycle = MountLifecycle & {
+	observed: Map<Instance<any>, unknown>
+}
+
 type Registration = { references: number }
 
 export type Delivery = {
 	instance: Instance<any>
-	callback: () => void
-	registration: Registration
-	version: number
+	registrations: [callback: () => void, registration: Registration][]
 }
 
 /**
@@ -42,8 +44,9 @@ export type Delivery = {
  * - `check`: a transitive dependency changed; the getter runs only if a
  *   dependency's version changed.
  * - `evaluating`: the getter is running; reading the instance is a cycle.
- * - `clean`: the value is current while mounted, or was validated at
- *   `validatedAt` while unmounted.
+ * - `clean`: the value is current while mounted, since a write marks the
+ *   mounted instances it reaches at once, or was validated at `validatedAt`
+ *   while unmounted.
  */
 type Freshness =
 	| { type: 'dirty' }
@@ -63,12 +66,13 @@ export type Instance<S> = {
 	familyRemovalTimeout: ReturnType<typeof setTimeout> | undefined
 	freshness: Freshness
 	value: S
-	effectLifecycle: MountLifecycle | undefined
+	effectLifecycle: EffectLifecycle | undefined
 	mountLifecycle: MountLifecycle | undefined
 	version: number
 	depVersions: Map<Instance<any>, number> | undefined
 	mountedSubs: Set<Instance<any>> | undefined
 	subscriptions: Map<() => void, Registration> | undefined
+	baseline: S
 	mountCount: number
 	mountedDeps: Set<Instance<any>> | undefined
 	owners: Map<Instance<any>, number> | undefined
@@ -76,7 +80,8 @@ export type Instance<S> = {
 
 export type Tasks = {
 	mounts: Set<Instance<any>>
-	primitives: Map<Instance<any>, any>
+	/** The primitives whose value a write changed since the last flush. */
+	changes: Set<Instance<any>>
 	effects: Set<Instance<any>>
 	pendingFamilyEvictions: Set<Instance<any>>
 }
@@ -86,7 +91,8 @@ export type FlushPhase = {
 	effects: Set<Instance<any>> | undefined
 	runningEffect: Instance<any> | undefined
 	familyEvictions: Set<Instance<any>> | undefined
-	mountWrites: Map<Instance<any>, any> | undefined
+	/** The primitives an `onMount` call being run changed, observed once it returns. */
+	changes: Set<Instance<any>> | undefined
 	teardowns: Instance<any>[] | undefined
 	/**
 	 * The references released in this flush on behalf of a consumer or an

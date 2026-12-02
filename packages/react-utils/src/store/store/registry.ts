@@ -156,6 +156,7 @@ function createInstance<S, Args extends unknown[]>(
 		version: 0,
 		...createLinks(),
 		subscriptions: undefined,
+		baseline: undefined as any,
 		mountCount: 0,
 	}
 }

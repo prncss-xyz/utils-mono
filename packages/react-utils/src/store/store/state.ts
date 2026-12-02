@@ -15,8 +15,7 @@ import {
 
 /**
  * Work counted by opt-in instrumentation:
- * - `getters`: derived getter runs for the committed view.
- * - `pendingGetters`: derived getter runs for the pending view read by setters.
+ * - `getters`: derived getter runs.
  * - `invalidations`: instances reached by change propagation in a flush.
  * - `validations`: dependency validations of derived instances marked
  *   `check`, or unmounted and not yet validated at the current epoch.
@@ -26,7 +25,6 @@ import {
  */
 export type Operation =
 	| 'getters'
-	| 'pendingGetters'
 	| 'invalidations'
 	| 'validations'
 	| 'notifications'
@@ -38,14 +36,6 @@ type OperationCounts = Record<Operation, number>
 export type StoreState = {
 	instances: WeakMap<AtomSymbol<any, any> | EffectAtom, Instance<any>>
 	families: WeakMap<AtomFamily<any, any, any>, FamilyStorage<any, any>>
-	pendingEvaluations: Set<Instance<any>>
-	/**
-	 * Derived values of the pending view by resolved instance, shared by pending
-	 * reads until a pending write, a commit, or a change of a committed value
-	 * drops it. A mount phase's pending view is non-empty only after a write
-	 * into it, so it never reuses values of the ordinary pending view.
-	 */
-	pendingValues: Map<Instance<any>, unknown> | undefined
 	epoch: number
 	/**
 	 * Opt-in operation counters, in total and by atom name; `undefined`
@@ -80,22 +70,18 @@ export type StoreState = {
 	evaluatingGetters: number
 	read: Read
 	write: Write
-	readPending: Read
 	scheduleFlush: () => void
 }
 
 export function createState(
-	wiring: Pick<StoreState, 'read' | 'write' | 'readPending' | 'scheduleFlush'>,
+	wiring: Pick<StoreState, 'read' | 'write' | 'scheduleFlush'>,
 ): StoreState {
 	isoAssert(wiring.read)
 	isoAssert(wiring.write)
-	isoAssert(wiring.readPending)
 	isoAssert(wiring.scheduleFlush)
 	return {
 		instances: new WeakMap(),
 		families: new WeakMap(),
-		pendingEvaluations: new Set(),
-		pendingValues: undefined,
 		epoch: 0,
 		instrumentation: undefined,
 		mountRevision: 0,
@@ -107,7 +93,7 @@ export function createState(
 			effects: undefined,
 			runningEffect: undefined,
 			familyEvictions: undefined,
-			mountWrites: undefined,
+			changes: undefined,
 			teardowns: undefined,
 			droppedEdges: undefined,
 		},
@@ -126,7 +112,7 @@ function getTasks(state: StoreState): Tasks {
 	if (state.tasks) return state.tasks
 	state.tasks = state.spareTasks ?? {
 		mounts: new Set(),
-		primitives: new Map(),
+		changes: new Set(),
 		effects: new Set(),
 		pendingFamilyEvictions: new Set(),
 	}
@@ -146,13 +132,13 @@ export function recycleTasks(state: StoreState, tasks: Tasks) {
 			phase.effects === undefined &&
 			phase.runningEffect === undefined &&
 			phase.familyEvictions === undefined &&
-			phase.mountWrites === undefined &&
+			phase.changes === undefined &&
 			phase.teardowns === undefined &&
 			phase.droppedEdges === undefined,
 	)
 	isoAssert(
 		tasks.mounts.size === 0 &&
-			tasks.primitives.size === 0 &&
+			tasks.changes.size === 0 &&
 			tasks.effects.size === 0 &&
 			tasks.pendingFamilyEvictions.size === 0,
 	)
@@ -197,21 +183,8 @@ export function queueEviction(state: StoreState, instance: Instance<any>) {
 	getTasks(state).pendingFamilyEvictions.add(instance)
 }
 
-export function pendingWrites(
-	state: StoreState,
-	write: true,
-): Map<Instance<any>, any>
-
-export function pendingWrites(
-	state: StoreState,
-	write?: false,
-): Map<Instance<any>, any> | undefined
-
-export function pendingWrites(state: StoreState, write = false) {
-	return (
-		state.phase.mountWrites ??
-		(write ? getTasks(state).primitives : state.tasks?.primitives)
-	)
+export function queueChange(state: StoreState, instance: Instance<any>) {
+	;(state.phase.changes ?? getTasks(state).changes).add(instance)
 }
 
 export function cancelEviction<S>(state: StoreState, instance: Instance<S>) {
@@ -226,22 +199,13 @@ export function cancelEviction<S>(state: StoreState, instance: Instance<S>) {
 /**
  * Publishes a change of this instance's value: bumps its version and
  * advances `epoch` so unmounted dependants re-check their dependencies.
- * Commits and evictions use it; derived recomputes use
+ * Primitive writes and evictions use it; derived recomputes use
  * `advanceDerivedVersion`, which never advances `epoch`.
  */
 export function publishChange<S>(state: StoreState, instance: Instance<S>) {
 	instance.version++
 	state.epoch++
 	state.mountRevision++
-	dropPendingValues(state)
-}
-
-/**
- * Drops the derived values shared by pending reads. Pending writes, commits and
- * committed value changes call it; the next pending read starts a new cache.
- */
-export function dropPendingValues(state: StoreState) {
-	state.pendingValues = undefined
 }
 
 export function advanceDerivedVersion<S>(

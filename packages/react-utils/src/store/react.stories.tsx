@@ -1,4 +1,5 @@
 import { Suspense, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { expect, waitFor } from 'storybook/test'
 
 import preview from '../../.storybook/preview'
@@ -470,5 +471,46 @@ export const EffectLifetime = meta.story({
 				'run 2',
 			]),
 		)
+	},
+})
+
+const observed = primitiveAtom(0)
+
+function RenderBetweenWritesProbe() {
+	const store = useStore()
+	const value = useAtomValue(observed)
+	const [renders, setRenders] = useState(0)
+	return (
+		<>
+			<output aria-label='Observed value'>{value}</output>
+			<output aria-label='Probe renders'>{renders}</output>
+			<button
+				type='button'
+				onClick={() => {
+					store.send(observed, 1)
+					flushSync(() => setRenders((count) => count + 1))
+					store.send(observed, 0)
+				}}
+			>
+				Render between writes
+			</button>
+		</>
+	)
+}
+
+export const RenderBetweenWrites = meta.story({
+	render: () => (
+		<StoreProvider>
+			<RenderBetweenWritesProbe />
+		</StoreProvider>
+	),
+	play: async ({ canvas, userEvent }) => {
+		await expect(canvas.getByLabelText('Observed value')).toHaveTextContent('0')
+		await userEvent.click(
+			canvas.getByRole('button', { name: 'Render between writes' }),
+		)
+		await flushMicrotask()
+		await expect(canvas.getByLabelText('Probe renders')).toHaveTextContent('1')
+		await expect(canvas.getByLabelText('Observed value')).toHaveTextContent('0')
 	},
 })

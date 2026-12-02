@@ -6,48 +6,15 @@ import {
 	isReset,
 } from '../../functions'
 import { noread, type AtomFamily, type AtomSymbol } from '../atoms'
-import { peekInstance } from './engine'
+import { invalidate } from './engine'
 import { getInstance } from './registry'
 import {
 	type StoreState,
 	cancelEviction,
-	countOperation,
-	dropPendingValues,
-	pendingWrites,
+	publishChange,
+	queueChange,
 } from './state'
 import { type Instance } from './types'
-
-/**
- * Setters read the pending state; public reads keep the committed snapshot.
- * A derived value is stored in `state.pendingValues` only once its getter
- * returns, so a read that re-enters an instance still under evaluation is a
- * cycle. Getters cannot write, so the cache cannot be dropped while one runs.
- */
-export function readPending<S, Key, Args extends unknown[]>(
-	state: StoreState,
-	symbol: AtomFamily<S, Key, Args> | AtomSymbol<S, Args>,
-	key?: Key,
-): S {
-	const instance = getInstance(state, symbol, key)
-	const pending = pendingWrites(state)
-	if (!pending?.size) return peekInstance(state, instance)
-	if (instance.symbol.type === 'primitive')
-		return pending.has(instance)
-			? pending.get(instance)
-			: peekInstance(state, instance)
-	isoAssert(instance.symbol.type === 'derived')
-	isoAssert(!state.pendingEvaluations.has(instance), 'cyclic atom dependency')
-	const values = (state.pendingValues ??= new Map())
-	if (values.has(instance)) return values.get(instance) as S
-	state.pendingEvaluations.add(instance)
-	countOperation(state, 'pendingGetters', instance.symbol)
-	state.evaluatingGetters++
-	const value = instance.symbol.getter(state.readPending)
-	state.evaluatingGetters--
-	state.pendingEvaluations.delete(instance)
-	values.set(instance, value)
-	return value
-}
 
 export function sendInstance<S>(
 	state: StoreState,
@@ -60,18 +27,20 @@ export function sendInstance<S>(
 	switch (symbol.type) {
 		case 'primitive': {
 			const event = args[0]
-			const primitives = pendingWrites(state, true)
 			const next = isFunction(event)
-				? event(readPending(state, symbol))
+				? event(instance.value)
 				: isReset(event)
 					? fromInit(symbol.getter)
 					: event
-			primitives.set(instance, next)
-			dropPendingValues(state)
+			if (Object.is(next, instance.value)) return
+			instance.value = next
+			publishChange(state, instance)
+			invalidate(instance)
+			queueChange(state, instance)
 			return
 		}
 		case 'derived': {
-			symbol.setter(state.readPending, state.write, ...args)
+			symbol.setter(state.read, state.write, ...args)
 			return
 		}
 		default:

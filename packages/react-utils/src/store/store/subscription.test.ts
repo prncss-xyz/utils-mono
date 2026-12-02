@@ -1,5 +1,5 @@
 import fc from 'fast-check'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import {
 	atomFamily,
@@ -11,6 +11,7 @@ import {
 	type AtomSymbol,
 	type ResolvedAtom,
 } from '.'
+import { snapshotOf } from '../snapshot'
 import { flushMicrotask, type Value } from './utils.testing'
 
 type Subscribable = Pick<ResolvedAtom<number, never>, 'subscribe'>
@@ -100,9 +101,10 @@ const scripts = fc.array(fc.array(action, { maxLength: 3 }), {
 type Registration = { references: number }
 
 /**
- * Models subscriptions as a registration per distinct callback. A notification
- * delivers to a snapshot of registrations, skipping those removed or replaced
- * before their turn.
+ * Models subscriptions as a registration per distinct callback. A flush
+ * notifies when the value differs from the baseline, the value last delivered
+ * or held when the first registration was added, and delivers to a snapshot of
+ * registrations, skipping those removed or replaced before their turn.
  */
 async function run(
 	mode: Mode,
@@ -161,6 +163,8 @@ async function run(
 		active: boolean
 	}[] = []
 	const registrations = new Map<number, Registration>()
+	let counter = 0
+	let baseline = counter
 
 	const callbacks: (() => void)[] = scripts.map((script, id) => () => {
 		calls.push(id)
@@ -181,6 +185,7 @@ async function run(
 		if (step.type === 'subscribe') {
 			let registration = registrations.get(step.callback)
 			if (!registration) {
+				if (registrations.size === 0) baseline = counter
 				registration = { references: 0 }
 				registrations.set(step.callback, registration)
 			}
@@ -196,18 +201,16 @@ async function run(
 			registrations.delete(handle.callback)
 	}
 
-	let counter = 0
-	let written = false
 	for (const [index, step] of operations.entries()) {
 		const label = `step ${index} ${JSON.stringify(step)}`
 		history.push(label)
 		switch (step.type) {
 			case 'write':
 				store.send(source, ++counter)
-				written = true
 				break
 			case 'yield': {
-				if (written) {
+				if (registrations.size > 0 && counter !== baseline) {
+					baseline = counter
 					const snapshot = [...registrations]
 					for (const [callback, registration] of snapshot)
 						if (registrations.get(callback) === registration) {
@@ -215,7 +218,6 @@ async function run(
 							for (const inner of scripts[callback]!) applyModel(inner)
 						}
 				}
-				written = false
 				await flushMicrotask()
 				expect(calls, report(`${label}: delivered callbacks`)).toEqual(expected)
 				expect(violations, report(label)).toEqual([])
@@ -277,6 +279,159 @@ describe.each(modes)('%s subscription references', (mode) => {
 })
 
 describe('value-change delivery', () => {
+	const other = { value: 'other' }
+	const shared = { value: 'shared' }
+
+	it.each<{
+		title: string
+		initial: unknown
+		final: unknown
+		notifications: number
+	}>([
+		{ title: 'returns to it', initial: 0, final: 0, notifications: 0 },
+		{ title: 'returns to NaN', initial: NaN, final: NaN, notifications: 0 },
+		{ title: 'ends on -0 from 0', initial: 0, final: -0, notifications: 1 },
+		{
+			title: 'ends on a deep-equal copy',
+			initial: shared,
+			final: { ...shared },
+			notifications: 1,
+		},
+	])(
+		'compares a primitive with its baseline under Object.is when it changes and $title before the flush',
+		async ({ initial, final, notifications }) => {
+			const atom = primitiveAtom<unknown>(initial)
+			const store = createStore()
+			const notify = vi.fn()
+			store.subscribe(atom, notify)
+			await flushMicrotask()
+			store.send(atom, other)
+			store.send(atom, final)
+			await flushMicrotask()
+			expect(notify).toHaveBeenCalledTimes(notifications)
+		},
+	)
+
+	it('notifies nobody when a derived value returns to its baseline after an intermediate read', async () => {
+		const source = primitiveAtom(0)
+		const parity = derivedAtom((read) => read(source) % 2)
+		const store = createStore()
+		const notify = vi.fn()
+		store.subscribe(parity, notify)
+		await flushMicrotask()
+		store.send(source, 1)
+		expect(store.peek(parity)).toBe(1)
+		store.send(source, 2)
+		expect(store.peek(parity)).toBe(0)
+		await flushMicrotask()
+		expect(notify).not.toHaveBeenCalled()
+	})
+
+	it.each([
+		{ title: 'primitive', target: (source: AtomSymbol<number, any>) => source },
+		{
+			title: 'derived',
+			target: (source: AtomSymbol<number, any>) =>
+				derivedAtom((read) => read(source) * 2),
+		},
+	])(
+		'notifies a $title change that was read before the flush',
+		async ({ target }) => {
+			const source = primitiveAtom(0)
+			const atom = target(source)
+			const store = createStore()
+			const notify = vi.fn()
+			store.subscribe(atom, notify)
+			await flushMicrotask()
+			store.send(source, 1)
+			store.peek(atom)
+			store.resolve(atom).peek()
+			await flushMicrotask()
+			expect(notify).toHaveBeenCalledOnce()
+		},
+	)
+
+	it('notifies the subscribers of a write made by onMount in the flush that runs it', async () => {
+		const target = primitiveAtom(0)
+		const writer = primitiveAtom(0, {
+			onMount: (_read, write) => write(target, 1),
+		})
+		const store = createStore()
+		const notify = vi.fn()
+		store.subscribe(target, notify)
+		await flushMicrotask()
+		store.subscribe(writer, () => {})
+		await flushMicrotask()
+		expect(notify).toHaveBeenCalledOnce()
+	})
+
+	it('sets the baseline when the first registration is added, without notifying', async () => {
+		const count = primitiveAtom(0)
+		const store = createStore()
+		const notify = vi.fn()
+		store.send(count, 1)
+		const unsubscribe = store.subscribe(count, notify)
+		await flushMicrotask()
+		expect(notify).not.toHaveBeenCalled()
+		unsubscribe()
+		store.send(count, 2)
+		await flushMicrotask()
+		store.subscribe(count, notify)
+		store.send(count, 3)
+		store.send(count, 2)
+		await flushMicrotask()
+		expect(notify).not.toHaveBeenCalled()
+		store.send(count, 3)
+		await flushMicrotask()
+		expect(notify).toHaveBeenCalledOnce()
+	})
+
+	it('keeps the baseline when another registration is added', async () => {
+		const count = primitiveAtom(0)
+		const store = createStore()
+		const calls: string[] = []
+		store.subscribe(count, () => calls.push('first'))
+		await flushMicrotask()
+		store.send(count, 1)
+		store.subscribe(count, () => calls.push('second'))
+		await flushMicrotask()
+		expect(calls).toEqual(['first', 'second'])
+	})
+
+	it.each([
+		{
+			title: 'later in the flush once, including the write',
+			order: ['source', 'target'] as const,
+			first: ['source:1', 'target:11'],
+			next: ['source:1', 'target:11'],
+		},
+		{
+			title: 'earlier in the flush again in the next flush',
+			order: ['target', 'source'] as const,
+			first: ['target:1', 'source:1'],
+			next: ['target:1', 'source:1', 'target:11'],
+		},
+	])(
+		'notifies a subscription of an atom a subscriber writes $title',
+		async ({ order, first, next }) => {
+			const atoms = { source: primitiveAtom(0), target: primitiveAtom(0) }
+			const store = createStore()
+			const calls: string[] = []
+			store.subscribe(atoms.source, () => {
+				calls.push(`source:${store.peek(atoms.source)}`)
+				store.send(atoms.target, (value) => value + 10)
+			})
+			store.subscribe(atoms.target, () =>
+				calls.push(`target:${store.peek(atoms.target)}`),
+			)
+			await flushMicrotask()
+			for (const name of order) store.send(atoms[name], 1)
+			await flushMicrotask()
+			expect(calls).toEqual(first)
+			await flushMicrotask()
+			expect(calls).toEqual(next)
+		},
+	)
 	it('notifies a subscribed dependency evaluated by an earlier subscriber', async () => {
 		const source = primitiveAtom(0)
 		const relay = derivedAtom((read) => read(source))
@@ -327,4 +482,22 @@ describe('value-change delivery', () => {
 			expect(calls).toEqual(['watched', 'switcher', 'switcher', 'watched'])
 		},
 	)
+})
+
+describe('render snapshot', () => {
+	it('reads the baseline of an atom while it has callbacks and its current value otherwise', async () => {
+		const store = createStore()
+		const handle = store.resolve(primitiveAtom(0))
+		const snapshot = snapshotOf(handle)
+		handle.send(1)
+		expect(snapshot()).toBe(1)
+		const unsubscribe = handle.subscribe(() => {})
+		handle.send(2)
+		expect([snapshot(), handle.peek()]).toEqual([1, 2])
+		await flushMicrotask()
+		expect(snapshot()).toBe(2)
+		unsubscribe()
+		handle.send(3)
+		expect(snapshot()).toBe(3)
+	})
 })

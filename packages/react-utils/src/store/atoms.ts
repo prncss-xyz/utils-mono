@@ -80,12 +80,16 @@ export type Read = {
 	<S, Args extends unknown[]>(symbol: AtomSymbol<S, Args>): S
 }
 /**
- * Writes are batched: a setter reads the pending value left by earlier writes in
- * the same microtask, so writes compose. Writes commit in one microtask, and
- * until then `peek` and subscribers see the old committed value, so
- * `send(x, 1); peek(x)` returns the previous value. A write made by a subscriber
- * or an effect is applied by a later microtask; a write made by `onMount`
- * settles within the mount phase, before the first tracked effect read returns.
+ * A write updates the store at once: every later read, through `peek`, resolved
+ * handles, getters or setters, sees it, so `send(x, 1); peek(x)` returns 1 and
+ * writes compose. Observers are deferred: subscribers are notified and effects
+ * rerun in a flush one microtask later, batched with the other writes made
+ * meanwhile. A write made during a flush, such as by a subscriber or an effect,
+ * is also visible at once, including to the observers that run later in that
+ * flush, and the next flush checks its observers again: one that already ran in
+ * that flush runs again only if the value it observes still differs from the
+ * one it last saw. The observers of a write made while `onMount` runs are
+ * checked within the mount phase instead, as soon as `onMount` returns.
  */
 export type Write = {
 	<S, Key, Args extends unknown[]>(
@@ -105,15 +109,21 @@ export type Resolve = {
 }
 /**
  * Each call owns a reference and returns an independently idempotent disposer.
- * Callbacks report value changes, not invalidation: distinct active callbacks run
- * once per committed change of the atom's value under `Object.is`, and `peek` in
- * a callback returns the new value. A write that leaves the value equal, directly
- * or through derived atoms, runs none. Only the final reference removes a
- * callback and releases its subscription ownership. Delivery uses a snapshot
- * taken before changed values are computed: callbacks registered later,
- * including by the cleanup of a resource that computation released, wait for a
- * later change, and callbacks removed before their turn are skipped even if
- * re-registered. Resolved handles share this contract.
+ * Callbacks report value changes, not invalidation. A subscribed atom keeps a
+ * baseline: the value it last delivered, or the one it held when a callback was
+ * registered while none was, which notifies nobody. A flush that follows a
+ * write reaching the atom compares its current value with the baseline under
+ * `Object.is`, which is reference equality, not deep equality. When they
+ * differ, the value becomes the baseline and the distinct active callbacks run
+ * once, and `peek` in a callback returns the current value. Writes that leave
+ * the value equal to the baseline by the flush, directly or through derived
+ * atoms, run none, and reads made before the flush do not consume a change.
+ * Only the final reference removes a callback and releases its subscription
+ * ownership. Delivery uses a snapshot taken before changed values are computed:
+ * callbacks registered later, including by the cleanup of a resource that
+ * computation released, wait for a later change, and callbacks removed before
+ * their turn are skipped even if re-registered. Resolved handles share this
+ * contract.
  */
 export type Subscribe = {
 	<S, Key, Args extends unknown[]>(
@@ -126,9 +136,9 @@ export type Subscribe = {
 	): () => void
 }
 /**
- * `peek` returns committed values, `send` queues a write, and neither flushes
- * synchronously. See `Write` for when writes become visible, and `settled` to
- * wait for them.
+ * `peek` returns current values and `send` writes at once, and neither runs
+ * observers synchronously. See `Write` for when observers run, and `settled`
+ * to wait for them.
  */
 export type Store = {
 	peek: Read
@@ -137,13 +147,15 @@ export type Store = {
 	subscribe: Subscribe
 	mountEffect: (effect: EffectAtom) => () => void
 	/**
-	 * Resolves once the store is settled: no write is pending and no flush is
-	 * queued or running, including the later flushes that apply writes made
-	 * during a flush, such as by subscribers and effects. Called on a settled
-	 * store, it resolves without waiting for a flush. Timed family evictions and
-	 * timers started by callbacks are not awaited. It only reports that queued
-	 * work has run: writes are not grouped into a transaction and none is undone.
-	 * New writes can follow before an `await` resumes.
+	 * Resolves once the store is settled: no observer or lifecycle work is
+	 * queued and no flush is running, including the later flushes that observe
+	 * writes made during a flush, such as by subscribers and effects. A write is
+	 * visible at once, but the store settles only once its observers have run.
+	 * Called on a settled store, it resolves without waiting for a flush. Timed
+	 * family evictions and timers started by callbacks are not awaited. It only
+	 * reports that queued work has run: writes are not grouped into a
+	 * transaction and none is undone. New writes can follow before an `await`
+	 * resumes.
 	 */
 	settled: () => Promise<void>
 }
@@ -193,10 +205,13 @@ export type EffectAtom = { type: 'effect'; body: OnMount }
  * Only the tracker declares dependencies. Call its `read` only during its
  * synchronous execution; calls after it returns, including after an `await` or
  * from a deferred callback, are unsupported. For asynchronous work, capture
- * atom values during the synchronous call. The body receives an untracked
- * `read` that reads current values, including from deferred work. The previous
- * tracked value is scoped to each store's mounted lifecycle and is undefined on
- * its first run. With one argument, the callback's reads are tracked.
+ * atom values during the synchronous call. A mounted effect runs in a flush,
+ * then reruns in a later flush only when a value that its tracked reads
+ * returned in its previous run differs from the current one under `Object.is`.
+ * The body receives an untracked `read` that reads current values, including
+ * from deferred work. The previous tracked value is scoped to each store's
+ * mounted lifecycle and is undefined on its first run. With one argument, the
+ * callback's reads are tracked.
  */
 export function effectAtom<S>(
 	tracker: EffectTracker<S>,
@@ -243,12 +258,6 @@ export type OnMount = (
 export type ResolvedAtom<S, Args extends unknown[]> = {
 	peek: () => S
 	send: (...args: Args) => void
-	/**
-	 * Each call owns a reference and returns an independently idempotent disposer.
-	 * Each distinct active callback runs once per committed change of the value under
-	 * `Object.is`, even with multiple references; see `Subscribe` for delivery rules.
-	 * The final release removes the callback and releases its subscription ownership.
-	 */
 	subscribe: (notify: () => void) => () => void
 }
 

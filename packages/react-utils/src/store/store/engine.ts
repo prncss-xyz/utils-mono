@@ -251,6 +251,11 @@ function consumersFirst(roots: Instance<any>[], droppedEdges: Instance<any>[]) {
 	return order.reverse()
 }
 
+/**
+ * Links the dependencies the instance reads and, within a flush, unlinks those
+ * it no longer reads. Outside a flush, it keeps them until a flush reconciles
+ * the instance, so that a read never runs lifecycle work.
+ */
 export function syncMountedDeps<S>(state: StoreState, instance: Instance<S>) {
 	for (const dep of mountedDepsToRetain(state, instance)) retain(state, dep)
 }
@@ -267,6 +272,7 @@ function* mountedDepsToRetain(state: StoreState, instance: Instance<any>) {
 	}
 	if (!linked && dependencyCount(instance) === mountedDependencyCount(instance))
 		return
+	if (!state.phase.teardowns) return
 	for (const dep of mountedDependencies(instance)) {
 		if (hasDependency(instance, dep)) continue
 		pruneMountedDeps(state, instance)
@@ -293,11 +299,11 @@ export function link<S>(
 
 /**
  * Releases the dependency at once but defers the teardown of what it leaves
- * unmounted. An instance unlinks only after recomputing within a flush, and
- * until that flush settles any mounted instance may still read the dependency
- * again: a consumer of the instance marked by the same invalidation, another
- * subscription root, or a queued effect. Releasing at once keeps an instance
- * that no mounted instance reads out of reconciliation.
+ * unmounted. An instance unlinks only within a flush, after recomputing or
+ * when the flush reconciles it, and until that flush settles any mounted
+ * instance may still read the dependency again: another consumer of the
+ * changed values, another subscription root, or a queued effect. Releasing at
+ * once keeps an instance that no mounted instance reads out of reconciliation.
  */
 function unlink<S>(
 	state: StoreState,
@@ -373,6 +379,32 @@ export function callCleanup(
 	if (cleanup === undefined) return
 	countOperation(state, 'cleanups', instance.symbol)
 	cleanup()
+}
+
+/**
+ * Marks the derived consumers of a primitive whose value changed dirty, and the
+ * mounted derived instances they reach `check`, so that the next read
+ * recomputes them only if a dependency's version changed. A `check` consumer
+ * of the primitive becomes dirty. The walk does not pass an instance that was
+ * already stale, since the walk that made it stale marked what it reaches, and
+ * a clean instance validated its dependencies since.
+ */
+export function invalidate(source: Instance<any>) {
+	// Stryker disable next-line ArrayDeclaration: a seeded non-instance is popped last and consumers() of it is the empty noEdges, so it marks nothing
+	const stack: Instance<any>[] = []
+	for (const sub of consumers(source)) {
+		if (sub.symbol.type !== 'derived') continue
+		if (sub.freshness.type === 'clean') stack.push(sub)
+		sub.freshness = { type: 'dirty' }
+	}
+	while (stack.length > 0) {
+		for (const sub of consumers(stack.pop()!)) {
+			if (sub.symbol.type !== 'derived' || sub.freshness.type !== 'clean')
+				continue
+			sub.freshness = { type: 'check' }
+			stack.push(sub)
+		}
+	}
 }
 
 export function peekInstance<S>(state: StoreState, instance: Instance<S>) {

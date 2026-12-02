@@ -37,11 +37,11 @@ const once = (...names: string[]): Runs =>
 
 /**
  * Cases adapted from the reactive-framework-test-suite used by Alien Signals'
- * conformance spec. Each write batch commits at the next microtask, so a
- * synchronous write followed by a read becomes a write, a flush, then a read.
- * `getters` counts getter runs, the same whether the sinks are only read or
- * each has one subscription; `notifications` counts callbacks when subscribed,
- * which only sinks whose value changed receive.
+ * conformance spec. Writes are visible at once and notify at the next
+ * microtask, so each case reads after that flush. `getters` counts getter
+ * runs, the same whether the sinks are only read or each has one subscription;
+ * `notifications` counts callbacks when subscribed, which only sinks whose
+ * value differs from the one they last delivered receive.
  */
 const cases: Case[] = [
 	{
@@ -455,7 +455,8 @@ const cases: Case[] = [
 		notifications: 1,
 	},
 	{
-		title: '#147 computed not recomputed in batch if dep reverts',
+		title:
+			'#147 dep reverted in a batch reruns the computed but notifies nobody',
 		graph: () => {
 			const a = signal('a', 0)
 			const c = computed('c', (read) => read(a))
@@ -468,7 +469,7 @@ const cases: Case[] = [
 			}
 		},
 		values: [0],
-		getters: {},
+		getters: once('c'),
 		notifications: 0,
 	},
 	{
