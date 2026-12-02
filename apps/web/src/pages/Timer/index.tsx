@@ -24,6 +24,7 @@ import { allListAtom } from './atoms/list'
 import { timeAtom } from './atoms/time'
 import { runningAtom } from './atoms/timer'
 import { ListHeading } from './ListHeading'
+import { messages } from './messages'
 import { Timer } from './Timer'
 import { TimerList } from './TimerList'
 
@@ -46,7 +47,7 @@ function CompletionNotifier() {
 	useEffect(() => {
 		if (fulfilled && running) {
 			complete()
-			showToast({ body: 'done' })
+			showToast({ body: messages.done })
 		}
 	}, [fulfilled, running, active, complete, showToast])
 	return null
@@ -56,11 +57,11 @@ function ListSelector() {
 	const { lists, active } = useAtomValue(allListAtom)
 	const activate = useSetAtom(activateListAtom)
 	return (
-		<List header='Lists'>
+		<List header={messages.lists}>
 			{Object.entries(lists).map(([id, { name }]) => (
 				<ListItem
 					key={id}
-					label={name || 'Untitled list'}
+					label={name || messages.untitledList}
 					isSelected={id === active}
 					onClick={() => activate(id)}
 				/>
@@ -82,7 +83,7 @@ export default function TimerPage() {
 						header={
 							<LayoutHeader>
 								<Heading level={1} type='display-1' textWrap='balance'>
-									Timer
+									{messages.timerTitle}
 								</Heading>
 							</LayoutHeader>
 						}
@@ -91,7 +92,7 @@ export default function TimerPage() {
 								width={240}
 								padding={4}
 								hasDivider
-								label='Timer lists'
+								label={messages.timerLists}
 							>
 								<ListSelector />
 							</LayoutPanel>

@@ -14,6 +14,22 @@ import {
 	useScope,
 } from '@prncss-xyz/react-utils'
 
+import { appMessages, createMessages } from '@/messages'
+
+const messages = createMessages(appMessages, {
+	intro:
+		'Two direct scopes, one nested override, and one derived scope. Open the browser console to see every mount and unmount.',
+	outerScope: 'Outer scope',
+	nestedScope: 'Nested scope',
+	place: 'Place',
+	color: 'Color',
+	inheritedColor: 'Color inherited from outer',
+	derived: 'Derived',
+	description: (_, color: string, place: string) =>
+		`${color} in the ${place} scope`,
+	scopeValue: (_, label: string, value: string) => `${label}: ${value}`,
+})
+
 function logLifecycle(name: string) {
 	return (value: string) => {
 		// oxlint-disable-next-line no-console
@@ -29,7 +45,7 @@ const PlaceScope = primitiveScope<string>(logLifecycle('place'))
 const ColorScope = primitiveScope<string>(logLifecycle('color'))
 
 const descriptionScope = derivedScope(
-	(read) => `${read(ColorScope)} in the ${read(PlaceScope)} scope`,
+	(read) => messages.description(read(ColorScope), read(PlaceScope)),
 	logLifecycle('description (derived)'),
 )
 
@@ -42,11 +58,7 @@ function ScopeValue({
 }) {
 	const value = useScope(scope)
 
-	return (
-		<Text>
-			{label}: {value}
-		</Text>
-	)
+	return <Text>{messages.scopeValue(label, value)}</Text>
 }
 
 function ScopeDemo() {
@@ -57,22 +69,25 @@ function ScopeDemo() {
 					<VStack gap={6}>
 						<Card padding={6} variant='muted'>
 							<VStack gap={3}>
-								<Heading level={2}>Outer scope</Heading>
-								<ScopeValue label='Place' scope={PlaceScope} />
-								<ScopeValue label='Color' scope={ColorScope} />
-								<ScopeValue label='Derived' scope={descriptionScope} />
+								<Heading level={2}>{messages.outerScope}</Heading>
+								<ScopeValue label={messages.place} scope={PlaceScope} />
+								<ScopeValue label={messages.color} scope={ColorScope} />
+								<ScopeValue label={messages.derived} scope={descriptionScope} />
 							</VStack>
 						</Card>
 						<PlaceScope value='inner'>
 							<Card padding={6}>
 								<VStack gap={3}>
-									<Heading level={2}>Nested scope</Heading>
-									<ScopeValue label='Place' scope={PlaceScope} />
+									<Heading level={2}>{messages.nestedScope}</Heading>
+									<ScopeValue label={messages.place} scope={PlaceScope} />
 									<ScopeValue
-										label='Color inherited from outer'
+										label={messages.inheritedColor}
 										scope={ColorScope}
 									/>
-									<ScopeValue label='Derived' scope={descriptionScope} />
+									<ScopeValue
+										label={messages.derived}
+										scope={descriptionScope}
+									/>
 								</VStack>
 							</Card>
 						</PlaceScope>
@@ -90,12 +105,9 @@ export default function ScopePage() {
 				<Section variant='transparent' padding={10}>
 					<VStack gap={3}>
 						<Heading level={1} type='display-1' textWrap='balance'>
-							Scope
+							{messages.scopeTitle}
 						</Heading>
-						<Text color='secondary'>
-							Two direct scopes, one nested override, and one derived scope.
-							Open the browser console to see every mount and unmount.
-						</Text>
+						<Text color='secondary'>{messages.intro}</Text>
 					</VStack>
 				</Section>
 

@@ -5,6 +5,7 @@ import { Section } from '@astryxdesign/core/Section'
 import { VStack } from '@astryxdesign/core/VStack'
 
 import { RouterLink } from '@/components/RouterLink'
+import { appMessages as messages } from '@/messages'
 
 export default function HomePage() {
 	return (
@@ -12,25 +13,25 @@ export default function HomePage() {
 			<VStack gap={0}>
 				<Section variant='transparent' padding={10}>
 					<Heading level={1} type='display-1' textWrap='balance'>
-						Personal Playground
+						{messages.homeTitle}
 					</Heading>
 				</Section>
 				<Section variant='section' padding={10} dividers={['top']}>
 					<VStack>
 						<Link as={RouterLink} href='/store' isStandalone>
-							Store
+							{messages.storeTitle}
 						</Link>
 						<Link as={RouterLink} href='/dialog' isStandalone>
-							Dialog
+							{messages.dialogTitle}
 						</Link>
 						<Link as={RouterLink} href='/multisteps' isStandalone>
-							Multisteps
+							{messages.multistepsTitle}
 						</Link>
 						<Link as={RouterLink} href='/scope' isStandalone>
-							Scope
+							{messages.scopeTitle}
 						</Link>
 						<Link as={RouterLink} href='/timer' isStandalone>
-							Timer
+							{messages.timerTitle}
 						</Link>
 					</VStack>
 				</Section>

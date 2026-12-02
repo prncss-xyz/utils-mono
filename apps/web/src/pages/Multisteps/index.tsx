@@ -14,7 +14,16 @@ import { Section } from '@astryxdesign/core/Section'
 import { tag, useDialog } from '@prncss-xyz/react-utils'
 import { createElement, type ReactElement, useState } from 'react'
 
+import { appMessages, createMessages } from '@/messages'
+
 import { multistep, type ShellProps } from './multistep'
+
+const messages = createMessages(appMessages, {
+	flowTitle: 'Multistep',
+	start: 'start',
+	exit: 'exit',
+	bye: 'bye',
+})
 
 function InDialog<State>({
 	state0,
@@ -24,7 +33,7 @@ function InDialog<State>({
 	const [now] = useState(() => Date.now())
 	return (
 		<Dialog isOpen onOpenChange={close}>
-			<DialogHeader title='Multistep' onOpenChange={close} />
+			<DialogHeader title={messages.flowTitle} onOpenChange={close} />
 			<VStack gap={3}>
 				<Text>{now}</Text>
 				{getStep(createElement, ...useState(state0))}
@@ -45,7 +54,7 @@ const Multistep = multistep<
 	},
 	b: {
 		e: (payload: string) => tag('a', payload.length + 3),
-		bye: () => tag('exit', 'bye'),
+		bye: () => tag('exit', messages.bye),
 	},
 })
 
@@ -78,7 +87,7 @@ function FlowDialog({ close }: { close: () => void }) {
 								onClick={() => send(tag('e', 'agew' + String(payload)))}
 							/>
 							<Button
-								label='exit'
+								label={messages.exit}
 								onClick={() => send(tag('bye', undefined))}
 							/>
 						</>
@@ -92,7 +101,9 @@ function FlowDialog({ close }: { close: () => void }) {
 
 function Content() {
 	const openDialog = useDialog()
-	return <Button label='start' onClick={() => openDialog(FlowDialog, {})} />
+	return (
+		<Button label={messages.start} onClick={() => openDialog(FlowDialog, {})} />
+	)
 }
 
 function Demo() {
@@ -105,7 +116,7 @@ export default function MultistepsPage() {
 			<VStack gap={0}>
 				<Section variant='transparent' padding={10}>
 					<Heading level={1} type='display-1' textWrap='balance'>
-						Multisteps
+						{messages.multistepsTitle}
 					</Heading>
 				</Section>
 

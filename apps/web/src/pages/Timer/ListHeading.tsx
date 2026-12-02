@@ -17,6 +17,7 @@ import { useState } from 'react'
 
 import { clearListAtom, removeListAtom } from './atoms'
 import { activeListAtom, allListAtom, allListEvents } from './atoms/list'
+import { messages } from './messages'
 
 function RenameList({ id, close }: { id: string; close: () => void }) {
 	const { lists } = useAtomValue(allListAtom)
@@ -28,12 +29,12 @@ function RenameList({ id, close }: { id: string; close: () => void }) {
 	return (
 		<Dialog isOpen purpose='form' onOpenChange={close}>
 			<VStack gap={4}>
-				<DialogHeader title='Rename list' onOpenChange={close} />
-				<TextInput label='List name' value={name} onChange={setName} />
+				<DialogHeader title={messages.renameList} onOpenChange={close} />
+				<TextInput label={messages.listName} value={name} onChange={setName} />
 				<HStack gap={2} hAlign='end' wrap='wrap'>
-					<Button label='Cancel' variant='secondary' onClick={close} />
+					<Button label={messages.cancel} variant='secondary' onClick={close} />
 					<Button
-						label='Confirm'
+						label={messages.confirm}
 						variant='primary'
 						onClick={() => {
 							renameList({ list: id, name })
@@ -55,19 +56,27 @@ export function ListHeading() {
 	const openDialog = useDialog()
 	return (
 		<HStack gap={3} align='center' wrap='wrap'>
-			<Heading level={2}>{name || 'Untitled list'}</Heading>
+			<Heading level={2}>{name || messages.untitledList}</Heading>
 			<Button
 				size='sm'
-				label='Rename list'
+				label={messages.renameList}
 				onClick={() => openDialog(RenameList, { id: active })}
 			/>
-			<Button size='sm' label='Clear list' onClick={() => clear(active)} />
 			<Button
 				size='sm'
-				label='Clone list'
+				label={messages.clearList}
+				onClick={() => clear(active)}
+			/>
+			<Button
+				size='sm'
+				label={messages.cloneList}
 				onClick={() => cloneList({ list: active })}
 			/>
-			<Button size='sm' label='Remove list' onClick={() => remove(active)} />
+			<Button
+				size='sm'
+				label={messages.removeList}
+				onClick={() => remove(active)}
+			/>
 		</HStack>
 	)
 }

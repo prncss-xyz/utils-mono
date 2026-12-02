@@ -19,6 +19,7 @@ import { useState } from 'react'
 import { activeAtom, removeTimerAtom, updateDurationAtom } from './atoms'
 import { formatTime } from './atoms/formatTime'
 import { activeListAtom, allListEvents } from './atoms/list'
+import { messages } from './messages'
 
 function EditDuration({ id, close }: { id: string; close: () => void }) {
 	const { items } = useAtomValue(activeListAtom)
@@ -32,16 +33,16 @@ function EditDuration({ id, close }: { id: string; close: () => void }) {
 	return (
 		<Dialog isOpen purpose='form' onOpenChange={close}>
 			<VStack gap={4}>
-				<DialogHeader title='Edit duration' onOpenChange={close} />
+				<DialogHeader title={messages.editDuration} onOpenChange={close} />
 				<TextInput
-					label='Duration (ms)'
+					label={messages.durationMs}
 					value={duration}
 					onChange={setDuration}
 				/>
 				<HStack gap={2} hAlign='end'>
-					<Button label='Cancel' variant='secondary' onClick={close} />
+					<Button label={messages.cancel} variant='secondary' onClick={close} />
 					<Button
-						label='Confirm'
+						label={messages.confirm}
 						variant='primary'
 						isDisabled={!valid}
 						onClick={() => {
@@ -75,16 +76,20 @@ function TimerItem({ id, duration }: { id: string; duration: number }) {
 		>
 			<Button
 				size='sm'
-				label={active ? 'Active' : 'Activate'}
+				label={active ? messages.active : messages.activate}
 				isDisabled={active}
 				onClick={() => activate(id)}
 			/>
 			<Text>{formatTime(duration)}</Text>
-			<Button size='sm' label='Remove' onClick={() => remove(id)} />
-			<Button size='sm' label='Clone' onClick={() => clone({ source: id })} />
+			<Button size='sm' label={messages.remove} onClick={() => remove(id)} />
 			<Button
 				size='sm'
-				label='Edit'
+				label={messages.clone}
+				onClick={() => clone({ source: id })}
+			/>
+			<Button
+				size='sm'
+				label={messages.edit}
 				onClick={() => openDialog(EditDuration, { id })}
 			/>
 		</HStack>
@@ -98,7 +103,7 @@ export function TimerList() {
 		<VStack
 			as='ul'
 			gap={1}
-			aria-label='Timers'
+			aria-label={messages.timers}
 			style={{ listStyle: 'none', margin: 0, padding: 0 }}
 		>
 			{items.map(({ id, duration }) => (

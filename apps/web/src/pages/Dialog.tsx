@@ -7,6 +7,18 @@ import { Section } from '@astryxdesign/core/Section'
 import { VStack } from '@astryxdesign/core/VStack'
 import { useDialog } from '@prncss-xyz/react-utils'
 
+import { appMessages, createMessages } from '@/messages'
+
+const messages = createMessages(appMessages, {
+	alertTitle: 'title',
+	greeting: 'Coucou',
+	reply: 'Hello from coucou2',
+	open: 'open',
+	next: 'coucou2',
+	toast: 'toast',
+	bye: 'bye',
+})
+
 type DialogProps<Payload> = {
 	message: string
 	close: (
@@ -14,15 +26,15 @@ type DialogProps<Payload> = {
 	) => void
 }
 
-function Coucou2({ message, close }: DialogProps<'bye'>) {
+function Coucou2({ message, close }: DialogProps<string>) {
 	return (
 		<AlertDialog
 			isOpen
-			actionLabel='toast'
-			title='title'
+			actionLabel={messages.toast}
+			title={messages.alertTitle}
 			description={message}
 			onOpenChange={() => close({ type: 'close' })}
-			onAction={() => close({ type: 'accept', payload: 'bye' })}
+			onAction={() => close({ type: 'accept', payload: messages.bye })}
 		/>
 	)
 }
@@ -31,11 +43,11 @@ function Coucou({ message, close }: DialogProps<string>) {
 	return (
 		<AlertDialog
 			isOpen
-			actionLabel='coucou2'
-			title='title'
+			actionLabel={messages.next}
+			title={messages.alertTitle}
 			description={message}
 			onOpenChange={() => close({ type: 'close' })}
-			onAction={() => close({ type: 'accept', payload: 'Hello from coucou2' })}
+			onAction={() => close({ type: 'accept', payload: messages.reply })}
 		/>
 	)
 }
@@ -45,9 +57,9 @@ function Inner() {
 	const toast = useToast()
 	return (
 		<Button
-			label='open'
+			label={messages.open}
 			onClick={() =>
-				call(Coucou, { message: 'Coucou' }, (result) => {
+				call(Coucou, { message: messages.greeting }, (result) => {
 					if (result.type === 'accept') {
 						call(Coucou2, { message: result.payload }, (result) => {
 							if (result.type === 'accept') toast({ body: result.payload })
@@ -69,7 +81,7 @@ export default function DialogPage() {
 			<VStack gap={0}>
 				<Section variant='transparent' padding={10}>
 					<Heading level={1} type='display-1' textWrap='balance'>
-						Dialog
+						{messages.dialogTitle}
 					</Heading>
 				</Section>
 

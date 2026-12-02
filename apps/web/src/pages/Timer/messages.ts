@@ -1,0 +1,26 @@
+import { appMessages, createMessages } from '@/messages'
+
+export const messages = createMessages(appMessages, {
+	untitledList: 'Untitled list',
+	cancel: 'Cancel',
+	confirm: 'Confirm',
+	lists: 'Lists',
+	timerLists: 'Timer lists',
+	timers: 'Timers',
+	done: 'done',
+	start: 'Start',
+	stop: 'Stop',
+	reset: 'Reset',
+	renameList: 'Rename list',
+	listName: 'List name',
+	clearList: 'Clear list',
+	cloneList: 'Clone list',
+	removeList: 'Remove list',
+	editDuration: 'Edit duration',
+	durationMs: 'Duration (ms)',
+	active: 'Active',
+	activate: 'Activate',
+	remove: 'Remove',
+	clone: 'Clone',
+	edit: 'Edit',
+})

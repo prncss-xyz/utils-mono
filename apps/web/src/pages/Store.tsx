@@ -14,6 +14,14 @@ import {
 	effectAtom,
 	useMountEffect,
 } from '@prncss-xyz/react-utils'
+
+import { appMessages, createMessages } from '@/messages'
+
+const messages = createMessages(appMessages, {
+	heading: 'Store 2',
+	reset: 'reset',
+})
+
 const simple = primitiveAtom(0)
 
 const simpleEffect = effectAtom(
@@ -37,14 +45,14 @@ function Simple() {
 				<Button label='3' onClick={() => setValue(3)} />
 				<Button label='-' onClick={() => setValue((x) => x - 1)} />
 				<Button label='+' onClick={() => setValue((x) => x + 1)} />
-				<Button label='reset' onClick={() => setValue(RESET)} />
+				<Button label={messages.reset} onClick={() => setValue(RESET)} />
 			</HStack>
 			<HStack gap={3}>
 				{value2}
 				<Button label='3' onClick={() => setValue2(3)} />
 				<Button label='-' onClick={() => setValue2((x) => x - 1)} />
 				<Button label='+' onClick={() => setValue2((x) => x + 1)} />
-				<Button label='reset' onClick={() => setValue2(RESET)} />
+				<Button label={messages.reset} onClick={() => setValue2(RESET)} />
 			</HStack>
 		</>
 	)
@@ -88,7 +96,7 @@ export default function StorePage() {
 			<VStack gap={0}>
 				<Section variant='transparent' padding={10}>
 					<Heading level={1} type='display-1' textWrap='balance'>
-						Store 2
+						{messages.heading}
 					</Heading>
 				</Section>
 

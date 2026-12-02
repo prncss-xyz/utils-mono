@@ -5,6 +5,7 @@ import { toggle, useAtom, useAtomValue } from '@prncss-xyz/react-utils'
 
 import { timerDisplayAtom } from './atoms'
 import { runningAtom, timerEvents } from './atoms/timer'
+import { messages } from './messages'
 
 function TimerDisplay() {
 	const timerDisplay = useAtomValue(timerDisplayAtom)
@@ -15,7 +16,7 @@ function StartStopButton() {
 	const [running, setRunning] = useAtom(runningAtom)
 	return (
 		<Button
-			label={running ? 'Stop' : 'Start'}
+			label={running ? messages.stop : messages.start}
 			onClick={() => setRunning(toggle)}
 		/>
 	)
@@ -27,7 +28,7 @@ function ResetButton() {
 	return (
 		<Button
 			isDisabled={!running && !reset}
-			label='Reset'
+			label={messages.reset}
 			onClick={() => setReset()}
 		/>
 	)
