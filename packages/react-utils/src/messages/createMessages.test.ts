@@ -55,7 +55,7 @@ describe('createMessageCtx', () => {
 	})
 	it('passes options to the plural rules', () => {
 		const ordinal = plural({ type: 'ordinal' })('en')
-		expect(ordinal(2, { two: 'nd', other: 'th' })).toBe('nd')
+		expect(ordinal(2, { two: 'second', other: 'other' })).toBe('second')
 	})
 })
 
