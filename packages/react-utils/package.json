@@ -13,6 +13,7 @@
 	"type": "module",
 	"exports": {
 		".": "./dist/index.mjs",
+		"./images": "./dist/images/index.mjs",
 		"./package.json": "./package.json"
 	},
 	"publishConfig": {
@@ -48,6 +49,7 @@
 		"oxc-transform-react": "catalog:",
 		"react": "catalog:",
 		"react-dom": "catalog:",
+		"sharp": "catalog:",
 		"storybook": "catalog:",
 		"typescript": "catalog:",
 		"vite": "catalog:",
@@ -55,6 +57,12 @@
 		"vitest": "catalog:"
 	},
 	"peerDependencies": {
-		"react": "catalog:"
+		"react": "catalog:",
+		"sharp": "catalog:"
+	},
+	"peerDependenciesMeta": {
+		"sharp": {
+			"optional": true
+		}
 	}
 }

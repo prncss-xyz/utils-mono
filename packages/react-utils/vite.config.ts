@@ -62,7 +62,9 @@ export const storybookTestProject = {
 export default defineConfig({
 	plugins: [react()],
 	pack: {
+		entry: ['src/index.ts', 'src/images/index.ts'],
 		plugins: [react()],
+		css: { inject: true, splitting: true },
 		unbundle: true,
 		checks: {
 			moduleLevelDirective: false,

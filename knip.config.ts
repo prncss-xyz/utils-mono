@@ -20,6 +20,7 @@ export default {
 		'packages/react-utils': {
 			entry: [
 				'src/index.ts!',
+				'src/images/index.ts!',
 				'stryker.vitest.config.ts!',
 				'stryker.setup.testing.ts!',
 				'scripts/**!',

@@ -35,6 +35,7 @@ catalog:
   oxlint: 1.94.0
   react: ^19.2.8
   react-dom: ^19.2.8
+  sharp: ^0.35.5
   sherif: ^1.13.0
   storybook: ^10.6.5
   tsrs: 7.1.0-beta.tsrs4

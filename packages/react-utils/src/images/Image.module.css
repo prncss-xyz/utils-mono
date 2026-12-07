@@ -1,0 +1,15 @@
+.container {
+	display: inline-grid;
+	flex-grow: 0;
+	place-items: center;
+	width: 100%;
+}
+
+.image {
+	display: block;
+	height: auto;
+	max-height: inherit;
+	max-width: 100%;
+	object-fit: contain;
+	width: auto;
+}
