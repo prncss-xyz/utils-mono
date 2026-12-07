@@ -12,8 +12,8 @@ import {
 	type OnMount,
 	type Read,
 	type Write,
-} from '.'
-import { useAtom, useAtomValue, useMountEffect, useSetAtom } from '../react'
+} from '..'
+import { useAtom, useAtomValue, useMountEffect, useSetAtom } from '../../react'
 
 it('infers tracked values and exposes effect body operations', () => {
 	const value = primitiveAtom(0)
