@@ -13,6 +13,7 @@ export default {
 			entry: [
 				'src/oxfmt.ts!',
 				'src/oxlint/{core,max-file-length,react,stylex}.ts!',
+				'src/vite/inject-webfont-to-css.ts!',
 				'scripts/**!',
 			],
 		},

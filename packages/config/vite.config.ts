@@ -8,6 +8,7 @@ export default defineConfig({
 			'oxlint/max-file-length': 'src/oxlint/max-file-length.ts',
 			'oxlint/react': 'src/oxlint/react.ts',
 			'oxlint/stylex': 'src/oxlint/stylex.ts',
+			'vite/inject-webfont-to-css': 'src/vite/inject-webfont-to-css.ts',
 		},
 		dts: {
 			generator: 'tsgo',

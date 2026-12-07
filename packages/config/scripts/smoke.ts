@@ -294,6 +294,7 @@ void test('the published tarball exposes only the entry points', () => {
 		'./oxlint/react',
 		'./oxlint/stylex',
 		'./package.json',
+		'./vite/inject-webfont-to-css',
 	])
 	assert.deepEqual(
 		published.files.filter(
@@ -394,4 +395,25 @@ void test('the shared format applies', () => {
 		readFileSync(join(consumer, 'fmt', 'sample.ts'), 'utf8'),
 		"export function sample() {\n\treturn 'x'\n}\n",
 	)
+})
+
+void test('the exported vite plugin prepends webfonts to CSS assets', () => {
+	const output = execFileSync(
+		process.execPath,
+		[
+			'--input-type=module',
+			'-e',
+			`const { default: injectWebfontToCss } = await import('@prncss-xyz/config/vite/inject-webfont-to-css')
+const asset = (fileName, names, source) => ({ type: 'asset', fileName, names, source })
+const bundle = {
+	'webfonts.css': asset('webfonts.css', ['webfonts.css'], '@font-face{}'),
+	'main.css': asset('main.css', ['main.css'], 'body{}'),
+	'main.js': { type: 'chunk', fileName: 'main.js', code: '' },
+}
+injectWebfontToCss().generateBundle({}, bundle)
+process.stdout.write(JSON.stringify([Object.keys(bundle), bundle['main.css'].source]))`,
+		],
+		{ cwd: consumer, encoding: 'utf8' },
+	)
+	assert.equal(output, '[["main.css","main.js"],"@font-face{}\\nbody{}"]')
 })
