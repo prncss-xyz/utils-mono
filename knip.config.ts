@@ -12,7 +12,7 @@ export default {
 		'packages/config': {
 			entry: [
 				'src/oxfmt.ts!',
-				'src/oxlint/{core,react,stylex}.ts!',
+				'src/oxlint/{core,max-file-length,react,stylex}.ts!',
 				'scripts/**!',
 			],
 		},

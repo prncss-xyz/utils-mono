@@ -173,7 +173,19 @@ export default {
 	extends: [core, react, stylex],
 	ignorePatterns,
 	plugins: [],
+	jsPlugins: [
+		{
+			name: 'max-file-length',
+			specifier: '@prncss-xyz/config/oxlint/max-file-length',
+		},
+	],
 	rules: { 'fixture/no-marker': 'error' },
+	overrides: [
+		{
+			files: ['src/index.ts'],
+			rules: { 'max-file-length/max-file-length': ['error', { utf16: 1 }] },
+		},
+	],
 }
 `,
 		'oxfmt.config.ts': `import shared from '@prncss-xyz/config/oxfmt'
@@ -278,6 +290,7 @@ void test('the published tarball exposes only the entry points', () => {
 	assert.deepEqual(Object.keys(publishedManifest.exports).sort(), [
 		'./oxfmt',
 		'./oxlint/core',
+		'./oxlint/max-file-length',
 		'./oxlint/react',
 		'./oxlint/stylex',
 		'./package.json',
@@ -359,6 +372,10 @@ void test('the jsx-a11y, other React and StyleX rules apply only to JSX and TSX 
 
 void test('a rule from a plugin that only the config depends on fires', () => {
 	assertFired('src/index.ts fixture(no-marker)')
+})
+
+void test('the exported max-file-length plugin fires', () => {
+	assertFired('src/index.ts max-file-length(max-file-length)')
 })
 
 void test('type-aware linting runs on tsrs', () => {

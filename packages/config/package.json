@@ -14,6 +14,7 @@
 	"exports": {
 		"./oxfmt": "./dist/oxfmt.mjs",
 		"./oxlint/core": "./dist/oxlint/core.mjs",
+		"./oxlint/max-file-length": "./dist/oxlint/max-file-length.mjs",
 		"./oxlint/react": "./dist/oxlint/react.mjs",
 		"./oxlint/stylex": "./dist/oxlint/stylex.mjs",
 		"./package.json": "./package.json"
