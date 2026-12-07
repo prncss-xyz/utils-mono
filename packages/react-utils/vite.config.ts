@@ -9,7 +9,10 @@ import { defineConfig } from 'vite-plus'
 import { unitTestConfig } from './unit.testing'
 
 function react() {
-	return viteReact({ compiler: true })
+	return viteReact({
+		compiler: true,
+		exclude: [/\/node_modules\//, /\.d\.ts$/],
+	})
 }
 
 const systemChromium = '/usr/bin/chromium'
