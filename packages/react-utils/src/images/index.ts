@@ -1,4 +1,4 @@
-export * from './getResponsiveImage'
-export * from './Image'
+export * from './createImage'
+export * from './createResponsiveImage'
 export * from './ImageWithPlaceHolder'
 export * from './responsiveImage'
