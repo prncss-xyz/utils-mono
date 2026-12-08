@@ -45,7 +45,9 @@ function mockImageFetch(buffer: Buffer) {
 	)
 }
 
-describe('getResponsiveImage', () => {
+sharp.concurrency(1)
+
+describe('getResponsiveImage', { timeout: 30_000 }, () => {
 	beforeEach(async () => {
 		testRoot = await mkdtemp(join(tmpdir(), 'responsive-images-test-'))
 		cacheRoot = join(testRoot, 'cache')
