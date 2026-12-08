@@ -17,7 +17,6 @@
 		"./oxlint/max-file-length": "./dist/oxlint/max-file-length.mjs",
 		"./oxlint/react": "./dist/oxlint/react.mjs",
 		"./oxlint/stylex": "./dist/oxlint/stylex.mjs",
-		"./vite/inject-webfont-to-css": "./dist/vite/inject-webfont-to-css.mjs",
 		"./package.json": "./package.json"
 	},
 	"publishConfig": {
@@ -40,18 +39,11 @@
 		"oxlint": "catalog:",
 		"tsrs": "catalog:",
 		"typescript": "catalog:",
-		"vite": "catalog:",
 		"vite-plus": "catalog:"
 	},
 	"peerDependencies": {
 		"oxfmt": "^0.79.0",
 		"oxlint": "^1.94.0",
-		"tsrs": ">=7.1.0-beta.tsrs4",
-		"vite": ">=8"
-	},
-	"peerDependenciesMeta": {
-		"vite": {
-			"optional": true
-		}
+		"tsrs": ">=7.1.0-beta.tsrs4"
 	}
 }

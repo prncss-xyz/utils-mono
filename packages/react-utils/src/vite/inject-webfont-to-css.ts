@@ -3,6 +3,8 @@ import path from 'node:path'
 
 import type { Plugin } from 'vite'
 
+import { prependWebfonts } from './prependWebfonts'
+
 const fontExtensions = ['.woff2', '.woff', '.ttf']
 
 /**
@@ -14,21 +16,7 @@ export default function injectWebfontToCss(): Plugin {
 		name: 'inject-webfont-to-css',
 		enforce: 'post',
 		generateBundle(_options, bundle) {
-			const webfonts = Object.values(bundle).find(
-				(output) =>
-					output.type === 'asset' && output.names.includes('webfonts.css'),
-			)
-			if (webfonts?.type !== 'asset') return
-			for (const output of Object.values(bundle)) {
-				if (
-					output.type === 'asset' &&
-					output !== webfonts &&
-					output.fileName.endsWith('.css')
-				) {
-					output.source = `${webfonts.source}\n${output.source}`
-				}
-			}
-			delete bundle[webfonts.fileName]
+			prependWebfonts(bundle)
 		},
 		writeBundle(options) {
 			if (!options.dir?.includes('public')) return

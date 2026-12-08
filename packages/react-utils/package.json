@@ -14,6 +14,7 @@
 	"exports": {
 		".": "./dist/index.mjs",
 		"./images": "./dist/images/index.mjs",
+		"./vite/inject-webfont-to-css": "./dist/vite/inject-webfont-to-css.mjs",
 		"./package.json": "./package.json",
 		"./reset.css": "./dist/reset.css"
 	},
@@ -59,10 +60,14 @@
 	},
 	"peerDependencies": {
 		"react": "catalog:",
-		"sharp": "catalog:"
+		"sharp": "catalog:",
+		"vite": ">=8"
 	},
 	"peerDependenciesMeta": {
 		"sharp": {
+			"optional": true
+		},
+		"vite": {
 			"optional": true
 		}
 	}

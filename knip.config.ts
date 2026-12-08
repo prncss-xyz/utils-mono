@@ -13,7 +13,6 @@ export default {
 			entry: [
 				'src/oxfmt.ts!',
 				'src/oxlint/{core,max-file-length,react,stylex}.ts!',
-				'src/vite/inject-webfont-to-css.ts!',
 				'scripts/**!',
 			],
 		},
@@ -22,6 +21,7 @@ export default {
 				'src/index.ts!',
 				'src/images/index.ts!',
 				'src/reset.css!',
+				'src/vite/inject-webfont-to-css.ts!',
 				'stryker.vitest.config.ts!',
 				'stryker.setup.testing.ts!',
 				'scripts/**!',
