@@ -277,6 +277,9 @@ catalogs:
     fast-check:
       specifier: ^4.10.2
       version: 4.10.2
+    hast-util-to-jsx-runtime:
+      specifier: ^2.3.7
+      version: 2.3.7
     hast-util-to-string:
       specifier: ^3.0.1
       version: 3.0.1
@@ -488,6 +491,9 @@ importers:
 
   packages/react-utils:
     dependencies:
+      hast-util-to-jsx-runtime:
+        specifier: 'catalog:'
+        version: 2.3.7(supports-color@8.1.1)
       hast-util-to-string:
         specifier: 'catalog:'
         version: 3.0.1

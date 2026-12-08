@@ -35,6 +35,7 @@
 		"mutate": "stryker run && node scripts/mutation-report.mjs reports/mutation/mutation.json --out reports/mutation/report.md"
 	},
 	"dependencies": {
+		"hast-util-to-jsx-runtime": "catalog:",
 		"hast-util-to-string": "catalog:",
 		"rehype-mermaid": "catalog:",
 		"rehype-pretty-code": "catalog:",
