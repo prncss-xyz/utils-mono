@@ -1,6 +1,7 @@
 export * from './components/For'
 export * from './components/Show'
 export * from './components/Dialog'
+export * from './components/DevStyleXInject'
 export * from './hooks/useLocalStorage'
 export * from './tags'
 export * from './hash'
