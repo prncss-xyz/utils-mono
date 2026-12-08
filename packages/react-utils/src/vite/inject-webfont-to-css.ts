@@ -11,7 +11,7 @@ const fontExtensions = ['.woff2', '.woff', '.ttf']
  * Prepends the `webfonts.css` asset (emitted by `vite-plugin-webfont-dl`) to every other CSS asset and drops it from the bundle.
  * When writing to a `public` directory, copies font files from the sibling `server/assets` directory into `public/assets`.
  */
-export default function injectWebfontToCss(): Plugin {
+export function injectWebfontToCss(): Plugin {
 	return {
 		name: 'inject-webfont-to-css',
 		enforce: 'post',

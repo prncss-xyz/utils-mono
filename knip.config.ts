@@ -19,10 +19,8 @@ export default {
 		'packages/react-utils': {
 			entry: [
 				'src/index.ts!',
-				'src/images/index.ts!',
-				'src/markdown/index.ts!',
+				'src/node.ts!',
 				'src/reset.css!',
-				'src/vite/inject-webfont-to-css.ts!',
 				'stryker.vitest.config.ts!',
 				'stryker.setup.testing.ts!',
 				'scripts/**!',
