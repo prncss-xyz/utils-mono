@@ -20,6 +20,7 @@ export default {
 			entry: [
 				'src/index.ts!',
 				'src/node.ts!',
+				'src/vite.ts!',
 				'src/reset.css!',
 				'stryker.vitest.config.ts!',
 				'stryker.setup.testing.ts!',

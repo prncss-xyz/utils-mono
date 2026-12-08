@@ -62,7 +62,7 @@ export const storybookTestProject = {
 export default defineConfig({
 	plugins: [react()],
 	pack: {
-		entry: ['src/index.ts', 'src/node.ts'],
+		entry: ['src/index.ts', 'src/node.ts', 'src/vite.ts'],
 		plugins: [react()],
 		css: { inject: true, splitting: true },
 		copy: ['src/reset.css'],

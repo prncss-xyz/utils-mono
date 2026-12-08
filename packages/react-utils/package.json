@@ -14,6 +14,7 @@
 	"exports": {
 		".": "./dist/index.mjs",
 		"./node": "./dist/node.mjs",
+		"./vite": "./dist/vite.mjs",
 		"./package.json": "./package.json",
 		"./reset.css": "./dist/reset.css"
 	},
