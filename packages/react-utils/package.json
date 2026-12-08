@@ -14,7 +14,8 @@
 	"exports": {
 		".": "./dist/index.mjs",
 		"./images": "./dist/images/index.mjs",
-		"./package.json": "./package.json"
+		"./package.json": "./package.json",
+		"./reset.css": "./dist/reset.css"
 	},
 	"publishConfig": {
 		"access": "public"

@@ -21,6 +21,7 @@ export default {
 			entry: [
 				'src/index.ts!',
 				'src/images/index.ts!',
+				'src/reset.css!',
 				'stryker.vitest.config.ts!',
 				'stryker.setup.testing.ts!',
 				'scripts/**!',

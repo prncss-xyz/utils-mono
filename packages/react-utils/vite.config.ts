@@ -65,6 +65,7 @@ export default defineConfig({
 		entry: ['src/index.ts', 'src/images/index.ts'],
 		plugins: [react()],
 		css: { inject: true, splitting: true },
+		copy: ['src/reset.css'],
 		unbundle: true,
 		checks: {
 			moduleLevelDirective: false,
@@ -72,7 +73,9 @@ export default defineConfig({
 		dts: {
 			generator: 'tsgo',
 		},
-		exports: true,
+		exports: {
+			customExports: { './reset.css': './dist/reset.css' },
+		},
 	},
 	run: {
 		tasks: {
