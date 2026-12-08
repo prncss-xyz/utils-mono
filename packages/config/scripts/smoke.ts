@@ -173,12 +173,6 @@ export default {
 	extends: [core, react, stylex],
 	ignorePatterns,
 	plugins: [],
-	jsPlugins: [
-		{
-			name: 'max-file-length',
-			specifier: '@prncss-xyz/config/oxlint/max-file-length',
-		},
-	],
 	rules: { 'fixture/no-marker': 'error' },
 	overrides: [
 		{
@@ -374,7 +368,7 @@ void test('a rule from a plugin that only the config depends on fires', () => {
 	assertFired('src/index.ts fixture(no-marker)')
 })
 
-void test('the exported max-file-length plugin fires', () => {
+void test('the core max-file-length rule fires', () => {
 	assertFired('src/index.ts max-file-length(max-file-length)')
 })
 

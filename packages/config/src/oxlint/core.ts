@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { extname } from 'node:path'
 
 import type { ExternalPluginEntry, OxlintConfig } from 'oxlint'
 
@@ -11,12 +12,21 @@ const manifest: ConfigManifest = JSON.parse(
 	readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
 )
 
-const jsPlugins: ExternalPluginEntry[] = Object.entries(
-	manifest.oxlintJsPlugins ?? {},
-).map(([name, specifier]) => ({
-	name,
-	specifier: import.meta.resolve(specifier),
-}))
+const jsPlugins: ExternalPluginEntry[] = [
+	{
+		name: 'max-file-length',
+		specifier: new URL(
+			`./max-file-length${extname(import.meta.url)}`,
+			import.meta.url,
+		).href,
+	},
+	...Object.entries(manifest.oxlintJsPlugins ?? {}).map(
+		([name, specifier]) => ({
+			name,
+			specifier: import.meta.resolve(specifier),
+		}),
+	),
+]
 
 /**
  * Shared core oxlint config, meant to be listed in `extends`, along with the
@@ -31,7 +41,9 @@ const jsPlugins: ExternalPluginEntry[] = Object.entries(
  *
  * JS plugins named in the `oxlintJsPlugins` field of this package's manifest,
  * an object from plugin alias to package name, are resolved from this package
- * and loaded through `jsPlugins`.
+ * and loaded through `jsPlugins`, along with this package's own
+ * `max-file-length` plugin, whose rule is on with a limit of 20000 UTF-16 code
+ * units.
  *
  * The `jsx-a11y` rules apply only to JSX and TSX files. `no-console` is off in
  * `scripts` folders and in `.bench.` files.
@@ -94,7 +106,7 @@ const lintConfig: OxlintConfig = {
 		},
 	],
 	plugins: ['import', 'typescript'],
-	...(jsPlugins.length > 0 && { jsPlugins }),
+	jsPlugins,
 	options: {
 		denyWarnings: true,
 		typeAware: true,
@@ -178,6 +190,7 @@ const lintConfig: OxlintConfig = {
 		'sort-vars': 'error',
 		'import/no-duplicates': 'error',
 		'import/no-cycle': 'error',
+		'max-file-length/max-file-length': ['error', { utf16: 20_000 }],
 		eqeqeq: ['error', 'smart'],
 		yoda: ['error', 'never', { onlyEquality: true }],
 		'typescript/await-thenable': 'error',
