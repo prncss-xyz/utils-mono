@@ -65,6 +65,7 @@ export default defineConfig({
 		entry: [
 			'src/index.ts',
 			'src/images/index.ts',
+			'src/markdown/index.ts',
 			'src/vite/inject-webfont-to-css.ts',
 		],
 		plugins: [react()],

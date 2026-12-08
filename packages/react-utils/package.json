@@ -14,6 +14,7 @@
 	"exports": {
 		".": "./dist/index.mjs",
 		"./images": "./dist/images/index.mjs",
+		"./markdown": "./dist/markdown/index.mjs",
 		"./vite/inject-webfont-to-css": "./dist/vite/inject-webfont-to-css.mjs",
 		"./package.json": "./package.json",
 		"./reset.css": "./dist/reset.css"
@@ -32,6 +33,20 @@
 		"storybook": "storybook dev",
 		"build-storybook": "storybook build",
 		"mutate": "stryker run && node scripts/mutation-report.mjs reports/mutation/mutation.json --out reports/mutation/report.md"
+	},
+	"dependencies": {
+		"hast-util-to-string": "catalog:",
+		"rehype-mermaid": "catalog:",
+		"rehype-pretty-code": "catalog:",
+		"rehype-react": "catalog:",
+		"rehype-sanitize": "catalog:",
+		"rehype-stringify": "catalog:",
+		"remark-breaks": "catalog:",
+		"remark-gfm": "catalog:",
+		"remark-parse": "catalog:",
+		"remark-rehype": "catalog:",
+		"shiki": "catalog:",
+		"unified": "catalog:"
 	},
 	"devDependencies": {
 		"@storybook/addon-a11y": "catalog:",
@@ -59,6 +74,7 @@
 		"vitest": "catalog:"
 	},
 	"peerDependencies": {
+		"playwright": "1",
 		"react": "catalog:",
 		"sharp": "catalog:",
 		"vite": ">=8"
@@ -68,6 +84,9 @@
 			"optional": true
 		},
 		"vite": {
+			"optional": true
+		},
+		"playwright": {
 			"optional": true
 		}
 	}

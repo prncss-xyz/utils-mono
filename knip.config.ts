@@ -20,6 +20,7 @@ export default {
 			entry: [
 				'src/index.ts!',
 				'src/images/index.ts!',
+				'src/markdown/index.ts!',
 				'src/reset.css!',
 				'src/vite/inject-webfont-to-css.ts!',
 				'stryker.vitest.config.ts!',
