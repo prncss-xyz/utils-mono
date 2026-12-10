@@ -217,6 +217,24 @@ export function View() {
 		'src/ignored.gen.ts': 'debugger\n',
 		'scripts/log.ts': 'debugger\nconsole.log(1)\nexport {}\n',
 		'fmt/sample.ts': 'export function sample() {\n  return "x";\n}\n',
+		'box/box.config.ts': `import { defineBoxConfig } from '@prncss-xyz/config/box'
+
+export default defineBoxConfig({
+	output: './Box.gen.tsx',
+	props: {
+		p: {
+			type: 'token',
+			file: './tokens.stylex.ts',
+			export: 'space',
+			properties: ['padding'],
+		},
+	},
+})
+`,
+		'box/tokens.stylex.ts': `import { defineVars } from '@stylexjs/stylex'
+
+export const space = defineVars({ none: '0px', 1: '4px' })
+`,
 	})
 }
 
@@ -282,6 +300,7 @@ function assertNotInstalledForConsumer(name: string) {
 
 void test('the published tarball exposes only the entry points', () => {
 	assert.deepEqual(Object.keys(publishedManifest.exports).sort(), [
+		'./box',
 		'./oxfmt',
 		'./oxlint/core',
 		'./oxlint/max-file-length',
@@ -321,6 +340,7 @@ process.stdout.write(JSON.stringify([lint.ignorePatterns, typeof lint.default.ru
 void test('config dependencies resolve without hoisting', () => {
 	assertNotInstalledForConsumer('oxlint-plugin-fixture')
 	assertNotInstalledForConsumer('@stylexjs/eslint-plugin')
+	assertNotInstalledForConsumer('oxc-parser')
 	assert.equal(
 		existsSync(join(consumer, 'node_modules', '.pnpm', 'node_modules')),
 		false,
@@ -387,5 +407,20 @@ void test('the shared format applies', () => {
 	assert.equal(
 		readFileSync(join(consumer, 'fmt', 'sample.ts'), 'utf8'),
 		"export function sample() {\n\treturn 'x'\n}\n",
+	)
+})
+
+void test('gen-box generates a Box from a config typed by ./box', () => {
+	const genBox = join(consumer, 'node_modules', '.bin', 'gen-box')
+	execFileSync(genBox, ['box/box.config.ts'], { cwd: consumer })
+	const source = readFileSync(join(consumer, 'box', 'Box.gen.tsx'), 'utf8')
+	assert.ok(source.includes("import { space } from './tokens.stylex'"), source)
+	assert.ok(source.includes("p?: 'none' | 1"), source)
+	assert.equal(
+		execFileSync(genBox, ['box/box.config.ts', '--check'], {
+			cwd: consumer,
+			encoding: 'utf8',
+		}),
+		'box/Box.gen.tsx is up to date\n',
 	)
 })

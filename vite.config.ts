@@ -72,6 +72,13 @@ export default defineConfig({
 			},
 			{
 				test: {
+					name: 'config-unit',
+					environment: 'node',
+					include: ['packages/config/**/*.test.ts'],
+				},
+			},
+			{
+				test: {
 					...unitTestConfig,
 					include: ['packages/react-utils/**/*.test.ts'],
 				},

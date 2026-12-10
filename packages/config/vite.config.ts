@@ -3,6 +3,8 @@ import { defineConfig } from 'vite-plus'
 export default defineConfig({
 	pack: {
 		entry: {
+			box: 'src/box/config.ts',
+			'box/cli': 'src/box/cli.ts',
 			oxfmt: 'src/oxfmt.ts',
 			'oxlint/core': 'src/oxlint/core.ts',
 			'oxlint/max-file-length': 'src/oxlint/max-file-length.ts',
@@ -12,6 +14,9 @@ export default defineConfig({
 		dts: {
 			generator: 'tsgo',
 		},
-		exports: true,
+		exports: {
+			exclude: ['box/cli'],
+			bin: { 'gen-box': './src/box/cli.ts' },
+		},
 	},
 })

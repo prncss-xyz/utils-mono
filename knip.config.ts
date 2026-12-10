@@ -11,10 +11,12 @@ export default {
 		},
 		'packages/config': {
 			entry: [
+				'src/box/{config,cli}.ts!',
 				'src/oxfmt.ts!',
 				'src/oxlint/{core,max-file-length,react,stylex}.ts!',
 				'scripts/**!',
 			],
+			ignore: ['src/box/fixtures/*'],
 		},
 		'packages/react-utils': {
 			entry: [

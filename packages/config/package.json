@@ -7,11 +7,15 @@
 		"url": "git+https://github.com/prncss-xyz/utils-mono.git",
 		"directory": "packages/config"
 	},
+	"bin": {
+		"gen-box": "./dist/box/cli.mjs"
+	},
 	"files": [
 		"dist"
 	],
 	"type": "module",
 	"exports": {
+		"./box": "./dist/box.mjs",
 		"./oxfmt": "./dist/oxfmt.mjs",
 		"./oxlint/core": "./dist/oxlint/core.mjs",
 		"./oxlint/max-file-length": "./dist/oxlint/max-file-length.mjs",
@@ -30,9 +34,11 @@
 		"release": "bumpp --commit 'chore(config): release %s' --tag '@prncss-xyz/config@%s'"
 	},
 	"dependencies": {
-		"@stylexjs/eslint-plugin": "catalog:"
+		"@stylexjs/eslint-plugin": "catalog:",
+		"oxc-parser": "catalog:"
 	},
 	"devDependencies": {
+		"@stylexjs/stylex": "catalog:",
 		"@types/node": "catalog:",
 		"bumpp": "catalog:",
 		"oxfmt": "catalog:",
