@@ -1,6 +1,9 @@
-import { configSingle } from '@prncss-xyz/react-utils'
+import { configSingle, dumper } from '@prncss-xyz/react-utils'
 
-export const createMessages = configSingle('en')
+export const createMessages = configSingle(
+	'en',
+	import.meta.env.MODE === 'test' ? dumper() : undefined,
+)
 
 export const appMessages = createMessages(
 	{},

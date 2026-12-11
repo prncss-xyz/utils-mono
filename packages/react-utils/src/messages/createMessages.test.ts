@@ -61,7 +61,7 @@ describe('createMessageCtx', () => {
 
 describe('configSingle', () => {
 	it('resolves messages and context', () => {
-		const createMessages = configSingle('en')
+		const createMessages = configSingle('en', undefined)
 		const globalMessages = createMessages(getCtx, {
 			hi: 'Hi!',
 			carrots: ({ plural, number }, num: number) =>
@@ -118,7 +118,7 @@ describe('configSingle', () => {
 
 describe('configMulti', () => {
 	it('resolves messages per locale', () => {
-		const createMessages = configMulti(['en', 'fr'])
+		const createMessages = configMulti(['en', 'fr'], undefined)
 		const globalMessages = createMessages(getCtx, {
 			en: {
 				hi: 'Hi!',
@@ -179,7 +179,7 @@ describe('configMulti', () => {
 		expect(localMessages('fr').bye).toBe('["fr","bye"]')
 	})
 	it('requires messages for every locale', () => {
-		const createMessages = configMulti(['en', 'fr'])
+		const createMessages = configMulti(['en', 'fr'], undefined)
 		// @ts-expect-error missing locale
 		createMessages(getCtx, { en: { hi: 'Hi!' } })
 	})

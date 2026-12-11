@@ -1,9 +1,21 @@
 import { type AnyFunction, cached, fromInit, id, type Init } from '../functions'
 import type { Prettify } from '../tags/types'
 
+/**
+ * Configures message creation for a single locale.
+ *
+ * `dump` is required so that every call site decides explicitly how messages
+ * behave under test. Pass a condition that detects the testing environment:
+ * `dumper()` when testing, `undefined` otherwise. With a dumper, messages
+ * resolve to a serialization of their locale, key and arguments instead of
+ * their text, which uncouples tests from message wording.
+ *
+ * @example
+ * configSingle('en', import.meta.env.MODE === 'test' ? dumper() : undefined)
+ */
 export function configSingle<Locale extends string>(
 	locale: Locale,
-	dump?: Dumper | false,
+	dump: Dumper | undefined,
 ) {
 	const d = dump ? dump(locale) : id
 	return <Ctx extends object, O extends AnyMessages<Ctx>>(
@@ -17,9 +29,21 @@ type AnyMessages<Ctx> = Record<
 	string | ((ctx: Ctx, ...args: never[]) => unknown)
 >
 
+/**
+ * Configures message creation for several locales.
+ *
+ * `dump` is required so that every call site decides explicitly how messages
+ * behave under test. Pass a condition that detects the testing environment:
+ * `dumper()` when testing, `undefined` otherwise. With a dumper, messages
+ * resolve to a serialization of their locale, key and arguments instead of
+ * their text, which uncouples tests from message wording.
+ *
+ * @example
+ * configMulti(['en', 'fr'], import.meta.env.MODE === 'test' ? dumper() : undefined)
+ */
 export function configMulti<Locale extends string>(
 	_locales: Locale[],
-	dump?: Dumper | false,
+	dump: Dumper | undefined,
 ) {
 	return <Ctx extends object, K extends string, O extends AnyMessages<Ctx>>(
 		genCtx: (locale: Locale) => Ctx,
