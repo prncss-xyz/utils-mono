@@ -6,9 +6,6 @@ export type StyleObject = Readonly<Record<string, string | number>>
 /**
  * A prop whose values are the keys of a `defineVars` token export. Each value
  * sets every listed CSS property to the matching token.
- *
- * Keys that are canonical non-negative integers are typed as numbers, the
- * others as strings.
  */
 type TokenProp = {
 	readonly type: 'token'
@@ -22,9 +19,6 @@ type TokenProp = {
 
 /**
  * A prop whose values are the declared names, each applying its style object.
- *
- * Names that are canonical non-negative integers are typed as numbers, the
- * others as strings.
  */
 type EnumProp = {
 	readonly type: 'enum'

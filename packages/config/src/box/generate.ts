@@ -73,10 +73,6 @@ function formatKey(key: string) {
 	return isNumericKey(key) || isIdentifierName(key) ? key : quote(key)
 }
 
-function formatKeyType(key: string) {
-	return isNumericKey(key) ? key : quote(key)
-}
-
 function formatAccess(object: string, key: string) {
 	if (isIdentifierName(key)) return `${object}.${key}`
 	return `${object}[${isNumericKey(key) ? key : quote(key)}]`
@@ -339,7 +335,7 @@ export function renderBox(config: BoxConfig, configPath: string): GeneratedBox {
 					)
 					return {
 						name,
-						type: keys.map(formatKeyType).join(' | '),
+						type: keys.map(quote).join(' | '),
 						create: renderCreate(
 							stylesName,
 							keys.map((key) => [
@@ -364,7 +360,7 @@ export function renderBox(config: BoxConfig, configPath: string): GeneratedBox {
 					)
 					return {
 						name,
-						type: values.map(([key]) => formatKeyType(key)).join(' | '),
+						type: values.map(([key]) => quote(key)).join(' | '),
 						create: renderCreate(
 							stylesName,
 							values.map(([key, style]) => [

@@ -52,9 +52,9 @@ const italicStyles = stylex.create({
 type BoxBaseProps<E extends React.ElementType = React.ElementType> = {
 	as?: E
 	layout?: 'stack' | 'grid'
-	grow?: 0 | 1
-	pl?: 'none' | 1 | 2
-	px?: 'none' | 1 | 2
+	grow?: '0' | '1'
+	pl?: 'none' | '1' | '2'
+	px?: 'none' | '1' | '2'
 	tone?: 'ink' | 'paper-white'
 	italic?: boolean
 	style?: stylex.StyleXStyles

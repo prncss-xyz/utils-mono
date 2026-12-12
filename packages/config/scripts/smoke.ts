@@ -415,7 +415,7 @@ void test('gen-box generates a Box from a config typed by ./box', () => {
 	execFileSync(genBox, ['box/box.config.ts'], { cwd: consumer })
 	const source = readFileSync(join(consumer, 'box', 'Box.gen.tsx'), 'utf8')
 	assert.ok(source.includes("import { space } from './tokens.stylex'"), source)
-	assert.ok(source.includes("p?: 'none' | 1"), source)
+	assert.ok(source.includes("p?: 'none' | '1'"), source)
 	assert.equal(
 		execFileSync(genBox, ['box/box.config.ts', '--check'], {
 			cwd: consumer,
