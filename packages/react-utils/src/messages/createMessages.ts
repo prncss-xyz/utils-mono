@@ -83,7 +83,10 @@ function defaultDump(...args: unknown[]) {
 	return JSON.stringify(args)
 }
 
-type Dumper = (locale: string) => <O>(conf: O) => O
+/**
+ * Replaces the messages of a locale with test doubles. `dumper()` builds one.
+ */
+export type Dumper = (locale: string) => <O>(conf: O) => O
 
 export function dumper(dump: (...args: unknown[]) => string = defaultDump) {
 	return function (locale: string) {
