@@ -6,6 +6,7 @@ import viteReact from '@vitejs/plugin-react'
 import { playwright } from '@vitest/browser-playwright'
 import { defineConfig } from 'vite-plus'
 
+import { invariantPlugin } from '../config/src/vite/invariant.ts'
 import { unitTestConfig } from './unit.testing'
 
 function react() {
@@ -63,7 +64,10 @@ export default defineConfig({
 	plugins: [react()],
 	pack: {
 		entry: ['src/index.ts', 'src/node.ts', 'src/vite.ts'],
-		plugins: [react()],
+		plugins: [
+			invariantPlugin({ packages: ['@prncss-xyz/react-utils'] }),
+			react(),
+		],
 		css: { inject: true, splitting: true },
 		copy: ['src/reset.css'],
 		unbundle: true,

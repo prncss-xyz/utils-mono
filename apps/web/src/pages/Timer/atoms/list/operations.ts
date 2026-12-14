@@ -1,4 +1,4 @@
-import { isoAssert } from '@prncss-xyz/react-utils'
+import { invariant } from '@prncss-xyz/react-utils'
 
 import type { AllListsState } from '.'
 import { DEFAULT_DURATION } from './constants'
@@ -7,12 +7,12 @@ function findList(target: string, { lists }: AllListsState) {
 	const entry = Object.entries(lists).find(([, list]) =>
 		list.items.some(({ id }) => id === target),
 	)
-	isoAssert(entry, 'The target item must exist')
+	invariant(entry, 'The target item must exist')
 	return entry
 }
 
 export function clearList({ list }: { list: string }, state: AllListsState) {
-	isoAssert(state.lists[list], 'The list to clear must exist')
+	invariant(state.lists[list], 'The list to clear must exist')
 	const id = String(state.nextItemId)
 	return {
 		nextItemId: state.nextItemId + 1,
@@ -97,7 +97,7 @@ export function renameList(
 	state: AllListsState,
 ) {
 	const current = state.lists[list]
-	isoAssert(current, 'The list to rename must exist')
+	invariant(current, 'The list to rename must exist')
 	return { lists: { ...state.lists, [list]: { ...current, name } } }
 }
 
@@ -105,19 +105,19 @@ export function activateList(
 	{ target }: { target: string },
 	state: AllListsState,
 ) {
-	isoAssert(state.lists[target], 'The list to activate must exist')
+	invariant(state.lists[target], 'The list to activate must exist')
 	return { active: target }
 }
 
 export function cloneList({ list }: { list: string }, state: AllListsState) {
 	const source = state.lists[list]
-	isoAssert(source, 'The list to clone must exist')
+	invariant(source, 'The list to clone must exist')
 	const items = source.items.map((item, index) => ({
 		...item,
 		id: String(state.nextItemId + index),
 	}))
 	const activeIndex = source.items.findIndex(({ id }) => id === source.active)
-	isoAssert(items[activeIndex], 'The active item must exist')
+	invariant(items[activeIndex], 'The active item must exist')
 	return {
 		nextListId: state.nextListId + 1,
 		nextItemId: state.nextItemId + items.length,
@@ -133,7 +133,7 @@ export function cloneList({ list }: { list: string }, state: AllListsState) {
 }
 
 export function removeList({ list }: { list: string }, state: AllListsState) {
-	isoAssert(state.lists[list], 'The list to remove must exist')
+	invariant(state.lists[list], 'The list to remove must exist')
 	const lists = { ...state.lists }
 	delete lists[list]
 	const next = Object.keys(lists)[0]

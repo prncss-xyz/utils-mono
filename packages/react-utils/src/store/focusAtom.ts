@@ -1,4 +1,4 @@
-import { isFunction, isoAssert } from '../functions'
+import { isFunction, invariant } from '../functions'
 import { derivedAtom, type AtomSymbol } from './store'
 
 type Modify<Value> = (value: Value) => Value
@@ -169,21 +169,21 @@ export function focusAtom<Source, Event>(
 export function focusAtom(sourceAtom: any, opts: any): any {
 	const { getter, setter, modifier, remover } = opts
 	function project(source: any) {
-		isoAssert(getter)
+		invariant(getter)
 		return source == null ? source : getter(source)
 	}
 	function eventFor(source: any, update: any) {
 		if (update == null) {
-			isoAssert(remover)
+			invariant(remover)
 			return remover(source)
 		}
 		if (isFunction(update)) {
 			if (modifier) return modifier(update, source)
-			isoAssert(setter)
-			isoAssert(getter)
+			invariant(setter)
+			invariant(getter)
 			return setter(update(getter(source)), source)
 		}
-		isoAssert(setter)
+		invariant(setter)
 		return setter(update, source)
 	}
 	return derivedAtom(

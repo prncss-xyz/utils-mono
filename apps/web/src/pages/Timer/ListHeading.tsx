@@ -8,7 +8,7 @@ import {
 	VStack,
 } from '@astryxdesign/core'
 import {
-	isoAssert,
+	invariant,
 	useAtomValue,
 	useDialog,
 	useSetAtom,
@@ -22,7 +22,7 @@ import { messages } from './messages'
 function RenameList({ id, close }: { id: string; close: () => void }) {
 	const { lists } = useAtomValue(allListAtom)
 	const list = lists[id]
-	isoAssert(list, 'The list to rename must exist')
+	invariant(list, 'The list to rename must exist')
 	const [name, setName] = useState(list.name)
 	const renameList = useSetAtom(allListEvents.renameList)
 

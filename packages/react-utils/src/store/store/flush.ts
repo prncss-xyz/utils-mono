@@ -1,4 +1,4 @@
-import { exhaustive, isoAssert } from '../../functions'
+import { exhaustive, invariant } from '../../functions'
 import { type Read, type MountEffect } from '../atoms'
 import { associateUntrackedRead } from '../effectRead'
 import {
@@ -91,7 +91,7 @@ function propagateChanges(state: StoreState, changes: Set<Instance<any>>) {
 	}
 	for (const instance of reconciles) reconcile(state, instance, reconciles)
 	for (const { instance, registrations } of deliveries) {
-		isoAssert(instance.subscriptions)
+		invariant(instance.subscriptions)
 		let changed: boolean | undefined
 		for (const [callback, registration] of registrations) {
 			if (instance.subscriptions.get(callback) !== registration) continue
@@ -117,7 +117,7 @@ function mounting(
 ) {
 	let calling = true
 	const mountEffect: MountEffect = (effect) => {
-		isoAssert(
+		invariant(
 			calling && lifecycle.active,
 			'mountEffect must be called synchronously during its owner body',
 		)
@@ -139,7 +139,7 @@ function mount<S>(state: StoreState, instance: Instance<S>) {
 	if (instance.mountCount === 0 || instance.mountLifecycle) return
 	const lifecycle: MountLifecycle = { children: [], active: true }
 	instance.mountLifecycle = lifecycle
-	isoAssert(instance.symbol.type !== 'effect')
+	invariant(instance.symbol.type !== 'effect')
 	const scope = mounting(state, instance, lifecycle)
 	const cleanup = instance.symbol.onMount?.(
 		state.read,
@@ -158,7 +158,7 @@ function runEffect(
 	instance: Instance<any>,
 	mounts: Set<Instance<any>>,
 ) {
-	isoAssert(instance.symbol.type === 'effect')
+	invariant(instance.symbol.type === 'effect')
 	const previous = instance.effectLifecycle
 	if (previous) {
 		const cleanup = previous.cleanup
@@ -209,7 +209,7 @@ function runEffect(
 
 export function flush(state: StoreState) {
 	const { tasks } = state
-	isoAssert(tasks, 'unexpected call to flush')
+	invariant(tasks, 'unexpected call to flush')
 	const { mounts, changes, effects, pendingFamilyEvictions } = tasks
 	state.tasks = undefined
 	state.phase.mounts = mounts
@@ -370,8 +370,8 @@ function settle(
 	runTeardowns: boolean,
 ) {
 	const { teardowns, effects } = state.phase
-	isoAssert(teardowns)
-	isoAssert(effects)
+	invariant(teardowns)
+	invariant(effects)
 	while (true) {
 		settleMount(state, mounts)
 		if (mounts.size > 0) continue
@@ -388,17 +388,17 @@ function scheduleEvictions(
 		pendingFamilyEvictions.delete(instance)
 		if (instance.mountCount > 0) continue
 		const { familyEntry } = instance
-		isoAssert(familyEntry)
+		invariant(familyEntry)
 		const { retention } = familyEntry
 		switch (retention.type) {
 			case 'immediate':
 				evict(state, instance)
 				break
 			case 'timed':
-				isoAssert(instance.familyRemovalTimeout === undefined)
+				invariant(instance.familyRemovalTimeout === undefined)
 				instance.familyRemovalTimeout = setTimeout(() => {
 					instance.familyRemovalTimeout = undefined
-					isoAssert(instance.mountCount === 0)
+					invariant(instance.mountCount === 0)
 					evict(state, instance)
 				}, retention.ms)
 				break

@@ -1,4 +1,4 @@
-import { isoAssert } from '../../functions'
+import { invariant } from '../../functions'
 import type { Instance } from './types'
 
 const noDependencies: ReadonlyMap<Instance<any>, number> = new Map()
@@ -80,13 +80,13 @@ export function recordDependency(
 }
 
 export function addMountedEdge(instance: Instance<any>, dep: Instance<any>) {
-	isoAssert(!hasMountedDependency(instance, dep), 'mounted edge added twice')
+	invariant(!hasMountedDependency(instance, dep), 'mounted edge added twice')
 	;(instance.mountedDeps ??= new Set()).add(dep)
 	;(dep.mountedSubs ??= new Set()).add(instance)
 }
 
 export function removeMountedEdge(instance: Instance<any>, dep: Instance<any>) {
-	isoAssert(hasMountedDependency(instance, dep), 'mounted edge missing')
+	invariant(hasMountedDependency(instance, dep), 'mounted edge missing')
 	instance.mountedDeps!.delete(dep)
 	dep.mountedSubs!.delete(instance)
 }
@@ -101,7 +101,7 @@ export function detachMountedEdges(
 	const mountedDeps = instance.mountedDeps ?? noEdges
 	instance.mountedDeps = undefined
 	for (const dep of mountedDeps) {
-		isoAssert(dep.mountedSubs)
+		invariant(dep.mountedSubs)
 		dep.mountedSubs.delete(instance)
 	}
 	return mountedDeps
@@ -127,7 +127,7 @@ export function addOwner(child: Instance<any>, owner: Instance<any>) {
 /** Drops one ownership reference, removing `owner` with its last one. */
 export function releaseOwner(child: Instance<any>, owner: Instance<any>) {
 	const counts = child.owners
-	isoAssert(counts)
+	invariant(counts)
 	const references = counts.get(owner)!
 	// Stryker disable next-line ConditionalExpression: releaseChildren releases every reference of an owner in one loop, and no reader of owner references can run before it ends
 	if (references === 1) counts.delete(owner)

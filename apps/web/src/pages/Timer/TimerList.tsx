@@ -8,7 +8,7 @@ import {
 	VStack,
 } from '@astryxdesign/core'
 import {
-	isoAssert,
+	invariant,
 	useAtom,
 	useAtomValue,
 	useDialog,
@@ -24,7 +24,7 @@ import { messages } from './messages'
 function EditDuration({ id, close }: { id: string; close: () => void }) {
 	const { items } = useAtomValue(activeListAtom)
 	const item = items.find((item) => item.id === id)
-	isoAssert(item, 'The item to edit must exist')
+	invariant(item, 'The item to edit must exist')
 	const [duration, setDuration] = useState(() => String(item.duration))
 	const update = useSetAtom(updateDurationAtom)
 	const value = Number(duration)

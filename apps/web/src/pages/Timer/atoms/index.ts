@@ -1,4 +1,4 @@
-import { derivedAtom, focusAtom, isoAssert } from '@prncss-xyz/react-utils'
+import { derivedAtom, focusAtom, invariant } from '@prncss-xyz/react-utils'
 
 import { formatTime } from './formatTime'
 import { activeListAtom, allListAtom, allListEvents } from './list'
@@ -9,7 +9,7 @@ export const activeAtom = derivedAtom(
 	(read) => {
 		const { items, active } = read(activeListAtom)
 		const item = items.find(({ id }) => id === active)
-		isoAssert(item, 'The active item must exist')
+		invariant(item, 'The active item must exist')
 		return item
 	},
 	(_read, write, target: string) => {
@@ -68,7 +68,7 @@ export const removeTimerAtom = derivedAtom(
 export const activateListAtom = derivedAtom(
 	null,
 	(read, write, target: string) => {
-		isoAssert(
+		invariant(
 			read(allListAtom).lists[target],
 			'The list to activate must exist',
 		)
@@ -79,7 +79,7 @@ export const activateListAtom = derivedAtom(
 
 export const clearListAtom = derivedAtom(null, (read, write, list: string) => {
 	const state = read(allListAtom)
-	isoAssert(state.lists[list], 'The list to clear must exist')
+	invariant(state.lists[list], 'The list to clear must exist')
 	if (state.active === list) {
 		write(runningAtom, false)
 		write(timerEvents.reset)
@@ -89,7 +89,7 @@ export const clearListAtom = derivedAtom(null, (read, write, list: string) => {
 
 export const removeListAtom = derivedAtom(null, (read, write, list: string) => {
 	const state = read(allListAtom)
-	isoAssert(state.lists[list], 'The list to remove must exist')
+	invariant(state.lists[list], 'The list to remove must exist')
 	if (state.active === list) {
 		write(runningAtom, false)
 		write(timerEvents.reset)

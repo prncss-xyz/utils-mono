@@ -1,4 +1,4 @@
-import { id, isoAssert, type SetStateWithReset } from '../functions'
+import { id, invariant, type SetStateWithReset } from '../functions'
 import { untrackedRead } from './effectRead'
 
 export const TRANSIENT = -1
@@ -347,7 +347,7 @@ export function derivedAtom<S = never>(
 }
 
 function familyRetention(TTL: number): FamilyRetention {
-	isoAssert(!Number.isNaN(TTL), 'atomFamily TTL must not be NaN')
+	invariant(!Number.isNaN(TTL), 'atomFamily TTL must not be NaN')
 	if (TTL < 0) return { type: 'transient' }
 	if (TTL === 0) return { type: 'immediate' }
 	if (TTL < Infinity) return { type: 'timed', ms: TTL }
@@ -390,7 +390,7 @@ export function atomFamily<S, K, Args extends unknown[]>(
 	create: (key: K) => AtomSymbol<S, Args>,
 	opts?: AtomFamilyOptions<K>,
 ): AtomFamily<S, K, Args> {
-	isoAssert(
+	invariant(
 		!(opts?.hash && opts?.eq),
 		'atomFamily accepts either hash or eq, not both',
 	)
@@ -417,7 +417,7 @@ export function hydrate(
 	symbol: AtomSymbol<any, any> | AtomFamily<any, any, any>,
 	...rest: unknown[]
 ) {
-	isoAssert(
+	invariant(
 		symbol.type === 'primitive' ||
 			symbol.type === 'derived' ||
 			symbol.type === 'family',

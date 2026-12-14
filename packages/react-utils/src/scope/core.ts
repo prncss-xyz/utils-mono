@@ -1,4 +1,4 @@
-import { isoAssert } from '../functions'
+import { invariant } from '../functions'
 
 type Read = <Value>(symbol: ScopeLike<Value>) => Value
 type Getter<Value> = (read: Read) => Value
@@ -75,7 +75,7 @@ export class ScopeContext {
 		return Object.is(actual, value)
 	}
 	resolveScope<T>(symbol: PrimitiveScopeSymbol<T>): T {
-		isoAssert(
+		invariant(
 			this.scopeValues.has(symbol),
 			'You are trying to access a scope where it is not provided',
 		)
@@ -106,17 +106,17 @@ export class ScopeStore {
 	) {
 		if (removed.has(instance)) return
 		removed.add(instance)
-		isoAssert(
+		invariant(
 			instance.mountCount === 0,
 			'cannot remove a mounted scope instance',
 		)
 		for (const sub of [...instance.subs]) this.removeInstance(sub, removed)
 		for (const dep of instance.deps)
-			isoAssert(dep.subs.delete(instance), 'scope dependency link is missing')
+			invariant(dep.subs.delete(instance), 'scope dependency link is missing')
 		const candidates = this.contents.get(instance.symbol)
-		isoAssert(candidates, 'scope cache entry is missing')
+		invariant(candidates, 'scope cache entry is missing')
 		const index = candidates.indexOf(instance)
-		isoAssert(index !== -1, 'scope instance is missing from cache')
+		invariant(index !== -1, 'scope instance is missing from cache')
 		candidates.splice(index, 1)
 		if (candidates.length === 0) this.contents.delete(instance.symbol)
 	}
@@ -135,7 +135,7 @@ export class ScopeStore {
 	}
 	private flush() {
 		if (this.disposed) return
-		isoAssert(this.tasks, 'unexpected call to flush')
+		invariant(this.tasks, 'unexpected call to flush')
 		const tasks = this.tasks
 		this.tasks = undefined
 		if (tasks.unmountStore && this.storeMountCount === 0) {
@@ -163,7 +163,7 @@ export class ScopeStore {
 		context: ScopeContext,
 		symbol: ScopeLike<Value>,
 	): ScopeInstance<Value> {
-		isoAssert(!this.disposed, 'cannot resolve a scope in an unmounted store')
+		invariant(!this.disposed, 'cannot resolve a scope in an unmounted store')
 		const candidates = this.contents.get(symbol)
 		if (candidates) {
 			candidate: for (const instance of candidates) {
@@ -211,7 +211,7 @@ export class ScopeStore {
 	}
 	/** Disposes the store after its last owner releases, unless remounted in the same batch. */
 	mountStore() {
-		isoAssert(!this.disposed, 'cannot mount an unmounted store')
+		invariant(!this.disposed, 'cannot mount an unmounted store')
 		this.storeMountCount++
 		let released = false
 		return () => {
@@ -240,7 +240,7 @@ export class ScopeStore {
 		this.contents.clear()
 	}
 	mount<T>(instance: ScopeInstance<T>) {
-		isoAssert(!this.disposed, 'cannot mount a scope in an unmounted store')
+		invariant(!this.disposed, 'cannot mount a scope in an unmounted store')
 		this.modifyMount(instance, 1)
 		let released = false
 		return () => {

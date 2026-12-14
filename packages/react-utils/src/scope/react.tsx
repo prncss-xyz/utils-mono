@@ -8,7 +8,7 @@ import {
 	type ReactNode,
 } from 'react'
 
-import { isoAssert } from '../functions'
+import { invariant } from '../functions'
 import {
 	primitiveScope as corePrimitiveScope,
 	ScopeContext,
@@ -25,7 +25,7 @@ export const ScopingProvider = createContext<{
 
 function useScopeContext() {
 	const context = use(ScopingProvider)
-	isoAssert(
+	invariant(
 		context,
 		'Scope providers and useScope must be used within RootScope',
 	)

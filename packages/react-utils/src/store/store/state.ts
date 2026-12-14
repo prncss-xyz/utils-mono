@@ -1,4 +1,4 @@
-import { isoAssert } from '../../functions'
+import { invariant } from '../../functions'
 import {
 	type AtomFamily,
 	type AtomSymbol,
@@ -76,9 +76,9 @@ export type StoreState = {
 export function createState(
 	wiring: Pick<StoreState, 'read' | 'write' | 'scheduleFlush'>,
 ): StoreState {
-	isoAssert(wiring.read)
-	isoAssert(wiring.write)
-	isoAssert(wiring.scheduleFlush)
+	invariant(wiring.read)
+	invariant(wiring.write)
+	invariant(wiring.scheduleFlush)
 	return {
 		instances: new WeakMap(),
 		families: new WeakMap(),
@@ -105,7 +105,7 @@ export function createState(
 }
 
 export function assertOutsideGetter(state: StoreState) {
-	isoAssert(state.evaluatingGetters === 0, 'getters must not call the store')
+	invariant(state.evaluatingGetters === 0, 'getters must not call the store')
 }
 
 function getTasks(state: StoreState): Tasks {
@@ -127,7 +127,7 @@ function getTasks(state: StoreState): Tasks {
  */
 export function recycleTasks(state: StoreState, tasks: Tasks) {
 	const { phase } = state
-	isoAssert(
+	invariant(
 		phase.mounts === undefined &&
 			phase.effects === undefined &&
 			phase.runningEffect === undefined &&
@@ -136,7 +136,7 @@ export function recycleTasks(state: StoreState, tasks: Tasks) {
 			phase.teardowns === undefined &&
 			phase.droppedEdges === undefined,
 	)
-	isoAssert(
+	invariant(
 		tasks.mounts.size === 0 &&
 			tasks.changes.size === 0 &&
 			tasks.effects.size === 0 &&

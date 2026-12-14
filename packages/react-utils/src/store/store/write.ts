@@ -2,7 +2,7 @@ import {
 	exhaustive,
 	fromInit,
 	isFunction,
-	isoAssert,
+	invariant,
 	isReset,
 } from '../../functions'
 import { noread, type AtomFamily, type AtomSymbol } from '../atoms'
@@ -22,7 +22,7 @@ export function sendInstance<S>(
 	args: readonly unknown[],
 ) {
 	const { symbol } = instance
-	isoAssert(symbol.type !== 'effect', 'effect atoms have no value')
+	invariant(symbol.type !== 'effect', 'effect atoms have no value')
 	if (symbol.getter !== noread) cancelEviction(state, instance)
 	switch (symbol.type) {
 		case 'primitive': {

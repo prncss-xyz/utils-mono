@@ -1,7 +1,7 @@
 import {
 	directMachineAtom,
 	focusAtom,
-	isoAssert,
+	invariant,
 	localStorageAtom,
 } from '@prncss-xyz/react-utils'
 import { z } from 'zod'
@@ -92,7 +92,7 @@ export const [allListAtom, allListEvents] = directMachineAtom(
 export const activeListAtom = focusAtom(allListAtom, {
 	getter: ({ lists, active }) => {
 		const list = lists[active]
-		isoAssert(list, 'The active list must exist')
+		invariant(list, 'The active list must exist')
 		return list
 	},
 })

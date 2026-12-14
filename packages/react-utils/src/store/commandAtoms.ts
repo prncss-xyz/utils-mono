@@ -1,4 +1,4 @@
-import { cached, isFunction, isoAssert } from '../functions'
+import { cached, isFunction, invariant } from '../functions'
 import { derivedAtom, primitiveAtom, type AtomSymbol } from './store'
 
 type Commands = Record<string, (...args: any[]) => void> & { then?: never }
@@ -16,11 +16,11 @@ export function createCommands<T extends Commands>() {
 	const getCommandAtom = cached((key: string) =>
 		derivedAtom(null, (read, _write, ...args: any[]) => {
 			const dependencies = read(dependencyAtom)
-			isoAssert(
+			invariant(
 				dependencies,
 				'dependencyAtom must be hydrated with StoreProvider before using commands',
 			)
-			isoAssert(
+			invariant(
 				isFunction(dependencies[key]),
 				`command "${key}" has no function handler in the hydrated dependencies`,
 			)

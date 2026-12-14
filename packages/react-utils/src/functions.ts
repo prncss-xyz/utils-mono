@@ -16,11 +16,26 @@ export function exhaustive(n: never): never {
 	throw new Error(`unexpected value ${n}`)
 }
 
-export function isoAssert(
+const invariantPrefix = 'Invariant failed'
+
+/**
+ * Throws `Invariant failed: <message>` when `condition` is falsy, and narrows
+ * `condition` otherwise. A function message is only called on failure.
+ *
+ * Messages are kept in every build. To drop them from production builds, add
+ * `invariantPlugin` from `@prncss-xyz/config/vite/invariant` to the build of
+ * the package that calls `invariant`: it wraps each message in an
+ * `import.meta.env.PROD` guard that the consuming Vite build removes.
+ */
+export function invariant(
 	condition: unknown,
-	message?: string,
+	message?: string | (() => string),
 ): asserts condition {
-	if (!condition) throw new Error(message ?? 'Assertion failed')
+	if (condition) return
+	const provided = typeof message === 'function' ? message() : message
+	throw new Error(
+		provided ? `${invariantPrefix}: ${provided}` : invariantPrefix,
+	)
 }
 
 export function cached<K, V, Args extends any[]>(

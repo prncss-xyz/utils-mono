@@ -1,4 +1,4 @@
-import { isoAssert } from '../../functions'
+import { invariant } from '../../functions'
 import { type AtomFamily, type AtomSymbol, type Read } from '../atoms'
 import {
 	dependencies,
@@ -55,7 +55,7 @@ function* retainInstance(state: StoreState, instance: Instance<any>) {
 	if (instance.mountCount++ > 0) return
 	state.mountRevision++
 	yield* mountedDepsToRetain(state, instance)
-	isoAssert(instance.mountCount > 0)
+	invariant(instance.mountCount > 0)
 	queueMount(state, instance)
 	queueEffect(state, instance)
 	if (instance.mountLifecycle) requeueChildren(state, instance.mountLifecycle)
@@ -132,7 +132,7 @@ function* releaseInstance(
 
 function hasQueuedWork(state: StoreState, instance: Instance<any>) {
 	const { mounts, effects, runningEffect } = state.phase
-	isoAssert(mounts && effects)
+	invariant(mounts && effects)
 	return (
 		mounts.size > 0 ||
 		effects.size > 0 ||
@@ -158,7 +158,7 @@ function recordDroppedEdge(
 	instance: Instance<any>,
 ) {
 	const { droppedEdges } = state.phase
-	isoAssert(droppedEdges)
+	invariant(droppedEdges)
 	droppedEdges.push(holder, instance)
 }
 
@@ -204,7 +204,7 @@ function isOrphanedWith(
  */
 export function drainTeardowns(state: StoreState) {
 	const { teardowns, droppedEdges } = state.phase
-	isoAssert(teardowns && droppedEdges)
+	invariant(teardowns && droppedEdges)
 	const pending = teardowns.splice(0).filter(isPendingTeardown)
 	const order =
 		pending.length > 1 ? consumersFirst(pending, droppedEdges) : pending
@@ -263,7 +263,7 @@ export function syncMountedDeps<S>(state: StoreState, instance: Instance<S>) {
 function* mountedDepsToRetain(state: StoreState, instance: Instance<any>) {
 	let linked = false
 	for (const dep of dependencies(instance)) {
-		isoAssert(instance.mountCount > 0)
+		invariant(instance.mountCount > 0)
 		if (hasMountedDependency(instance, dep)) continue
 		assertOwnershipEdge(instance, dep)
 		addMountedEdge(instance, dep)
@@ -311,8 +311,8 @@ function unlink<S>(
 	dep: Instance<any>,
 ) {
 	if (!hasMountedDependency(instance, dep)) return
-	isoAssert(instance.freshness.type === 'clean')
-	isoAssert(state.phase.teardowns, 'unlink outside flush')
+	invariant(instance.freshness.type === 'clean')
+	invariant(state.phase.teardowns, 'unlink outside flush')
 	removeMountedEdge(instance, dep)
 	release(state, dep, instance)
 }
@@ -330,7 +330,7 @@ export function assertOwnershipEdge(
 			continue
 		}
 		const current = next.value
-		isoAssert(current !== target, 'cyclic effect ownership')
+		invariant(current !== target, 'cyclic effect ownership')
 		if (visited.has(current)) continue
 		visited.add(current)
 		stack.push(consumers(current)[Symbol.iterator]())
@@ -408,15 +408,15 @@ export function invalidate(source: Instance<any>) {
 }
 
 export function peekInstance<S>(state: StoreState, instance: Instance<S>) {
-	isoAssert(instance.freshness.type !== 'evaluating', 'cyclic atom dependency')
+	invariant(instance.freshness.type !== 'evaluating', 'cyclic atom dependency')
 	const { symbol } = instance
-	isoAssert(symbol.type !== 'effect', 'effect atoms have no value')
+	invariant(symbol.type !== 'effect', 'effect atoms have no value')
 	if (symbol.type === 'derived' && instance.freshness.type !== 'dirty') {
 		if (isFresh(state, instance)) return instance.value
 		revalidate(state, instance)
 	}
 	if (instance.freshness.type === 'dirty') {
-		isoAssert(symbol.type === 'derived')
+		invariant(symbol.type === 'derived')
 		instance.freshness = { type: 'evaluating' }
 		resetDependencies(instance)
 		const read = (<T, Key, Args extends unknown[]>(
@@ -465,7 +465,7 @@ function revalidate<S>(state: StoreState, instance: Instance<S>) {
 }
 
 function* validateDependencies(state: StoreState, instance: Instance<any>) {
-	isoAssert(
+	invariant(
 		instance.freshness.type === 'clean' || instance.freshness.type === 'check',
 	)
 	countOperation(state, 'validations', instance.symbol)
@@ -480,7 +480,7 @@ function* validateDependencies(state: StoreState, instance: Instance<any>) {
 			dep.freshness.type !== 'dirty' &&
 			!isFresh(state, dep)
 		) {
-			isoAssert(dep.freshness.type !== 'evaluating', 'cyclic atom dependency')
+			invariant(dep.freshness.type !== 'evaluating', 'cyclic atom dependency')
 			yield dep
 		}
 		peekInstance(state, dep)

@@ -1,4 +1,4 @@
-import { exhaustive, fromInit, isoAssert } from '../../functions'
+import { exhaustive, fromInit, invariant } from '../../functions'
 import { type AtomFamily, type AtomSymbol, type EffectAtom } from '../atoms'
 import { createLinks, consumerCount, resetDependencies } from './graph'
 import { type StoreState, queueEviction, publishChange } from './state'
@@ -9,7 +9,7 @@ export function getInstance<S, Key, Args extends unknown[]>(
 	symbol: AtomFamily<S, Key, Args> | AtomSymbol<S, Args>,
 	key?: Key,
 ): Instance<S> {
-	isoAssert(
+	invariant(
 		symbol.type === 'primitive' ||
 			symbol.type === 'derived' ||
 			symbol.type === 'family',
@@ -28,7 +28,7 @@ export function getEffectInstance(
 	state: StoreState,
 	symbol: EffectAtom,
 ): Instance<any> {
-	isoAssert(symbol.type === 'effect', 'mountEffect requires an effect atom')
+	invariant(symbol.type === 'effect', 'mountEffect requires an effect atom')
 	let instance = state.instances.get(symbol)
 	if (!instance) {
 		instance = createInstance(state, symbol)
@@ -51,7 +51,7 @@ function getFamilyInstance<S, Key, Args extends unknown[]>(
 				type: 'hash',
 				map: new Map(),
 			}))
-			isoAssert(storage.type === 'hash')
+			invariant(storage.type === 'hash')
 			const { map } = storage
 			const hashedKey = lookup.hash(key)
 			return (
@@ -67,7 +67,7 @@ function getFamilyInstance<S, Key, Args extends unknown[]>(
 				type: 'eq',
 				pairs: [],
 			}))
-			isoAssert(storage.type === 'eq')
+			invariant(storage.type === 'eq')
 			const { pairs } = storage
 			return (
 				pairs.find(([k]) => lookup.eq(k, key))?.[1] ??
@@ -104,7 +104,7 @@ function createFamilyInstance<S, Key, Args extends unknown[]>(
 	const instance = createFreshInstance(state, symbol, key)
 	const slot = register(instance)
 	const { retention } = symbol
-	isoAssert(retention.type !== 'transient')
+	invariant(retention.type !== 'transient')
 	switch (retention.type) {
 		case 'immediate':
 		case 'timed':
@@ -125,7 +125,7 @@ function createFreshInstance<S, Key, Args extends unknown[]>(
 	key: Key,
 ): Instance<S> {
 	const created = symbol.create(key)
-	isoAssert(
+	invariant(
 		!state.instances.has(created),
 		'atomFamily create must return a fresh symbol on every call',
 	)
@@ -163,24 +163,24 @@ function createInstance<S, Args extends unknown[]>(
 
 export function evict<S>(state: StoreState, instance: Instance<S>) {
 	const entry = instance.familyEntry
-	isoAssert(entry)
+	invariant(entry)
 	instance.familyEntry = undefined
 	switch (entry.type) {
 		case 'hash': {
-			isoAssert(entry.map.get(entry.hashedKey) === instance)
+			invariant(entry.map.get(entry.hashedKey) === instance)
 			entry.map.delete(entry.hashedKey)
 			break
 		}
 		case 'eq': {
 			const index = entry.pairs.findIndex(([, value]) => value === instance)
-			isoAssert(index !== -1)
+			invariant(index !== -1)
 			entry.pairs.splice(index, 1)
 			break
 		}
 		default:
 			return exhaustive(entry)
 	}
-	isoAssert(
+	invariant(
 		consumerCount(instance) === 0,
 		'evicting an instance with dependants',
 	)

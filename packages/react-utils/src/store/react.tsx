@@ -8,7 +8,7 @@ import {
 	useSyncExternalStore,
 } from 'react'
 
-import { isoAssert } from '../functions'
+import { invariant } from '../functions'
 import { snapshotOf } from './snapshot'
 import {
 	createStore,
@@ -109,7 +109,7 @@ export function useSetAtom<V, Key, Args extends unknown[]>(
 	key?: Key,
 ) {
 	const store = useStore()
-	isoAssert(
+	invariant(
 		atom.type === 'primitive' ||
 			atom.type === 'derived' ||
 			atom.type === 'family',

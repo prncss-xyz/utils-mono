@@ -1,7 +1,7 @@
 import type fc from 'fast-check'
 
 import type { createStore as publicCreateStore } from '.'
-import { isoAssert } from '../../functions'
+import { invariant } from '../../functions'
 import {
 	derivedAtom,
 	type AtomSymbol,
@@ -24,7 +24,7 @@ export const createStore: typeof publicCreateStore = ((hydrate?: Hydrate) => {
 
 export function inspect(store: Store): StoreState {
 	const state = states.get(store)
-	isoAssert(state, 'store was not created by store/utils.testing')
+	invariant(state, 'store was not created by store/utils.testing')
 	return state
 }
 
@@ -129,7 +129,7 @@ export function internalInstance<S, Args extends unknown[]>(
 	symbol: AtomSymbol<S, Args> | EffectAtom,
 ) {
 	const instance = inspect(store).instances.get(symbol as AtomSymbol<any, any>)
-	isoAssert(instance)
+	invariant(instance)
 	return instance
 }
 
