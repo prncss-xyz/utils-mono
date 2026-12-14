@@ -10,6 +10,7 @@ export default defineConfig({
 			'oxlint/max-file-length': 'src/oxlint/max-file-length.ts',
 			'oxlint/react': 'src/oxlint/react.ts',
 			'oxlint/stylex': 'src/oxlint/stylex.ts',
+			'vite/invariant': 'src/vite/invariant.ts',
 		},
 		dts: {
 			generator: 'tsgo',

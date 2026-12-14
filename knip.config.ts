@@ -14,6 +14,7 @@ export default {
 				'src/box/{config,cli}.ts!',
 				'src/oxfmt.ts!',
 				'src/oxlint/{core,max-file-length,react,stylex}.ts!',
+				'src/vite/invariant.ts!',
 				'scripts/**!',
 			],
 			ignore: ['src/box/fixtures/*'],

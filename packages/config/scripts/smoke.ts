@@ -307,6 +307,7 @@ void test('the published tarball exposes only the entry points', () => {
 		'./oxlint/react',
 		'./oxlint/stylex',
 		'./package.json',
+		'./vite/invariant',
 	])
 	assert.deepEqual(
 		published.files.filter(
@@ -335,6 +336,27 @@ process.stdout.write(JSON.stringify([lint.ignorePatterns, typeof lint.default.ru
 		{ cwd: consumer, encoding: 'utf8' },
 	)
 	assert.equal(loaded, '[[".*","**/*.gen.*"],"object",2,1,true]')
+})
+
+void test('the invariant plugin guards messages from the installed tarball', () => {
+	const guarded = execFileSync(
+		process.execPath,
+		[
+			'--input-type=module',
+			'-e',
+			`const { guardInvariantMessages, invariantPlugin } = await import('@prncss-xyz/config/vite/invariant')
+const result = await guardInvariantMessages("import { invariant } from 'lib'\\ninvariant(x, 'm')", 'input.ts', async () => true)
+process.stdout.write(JSON.stringify([invariantPlugin({ packages: [] }).name, result.code]))`,
+		],
+		{ cwd: consumer, encoding: 'utf8' },
+	)
+	assert.equal(
+		guarded,
+		JSON.stringify([
+			'prncss-xyz:invariant',
+			"import { invariant } from 'lib'\ninvariant(x, import.meta.env.PROD ? undefined : ('m'))",
+		]),
+	)
 })
 
 void test('config dependencies resolve without hoisting', () => {

@@ -21,6 +21,7 @@
 		"./oxlint/max-file-length": "./dist/oxlint/max-file-length.mjs",
 		"./oxlint/react": "./dist/oxlint/react.mjs",
 		"./oxlint/stylex": "./dist/oxlint/stylex.mjs",
+		"./vite/invariant": "./dist/vite/invariant.mjs",
 		"./package.json": "./package.json"
 	},
 	"publishConfig": {
@@ -35,7 +36,9 @@
 	},
 	"dependencies": {
 		"@stylexjs/eslint-plugin": "catalog:",
-		"oxc-parser": "catalog:"
+		"magic-string": "catalog:",
+		"oxc-parser": "catalog:",
+		"oxc-walker": "catalog:"
 	},
 	"devDependencies": {
 		"@stylexjs/stylex": "catalog:",

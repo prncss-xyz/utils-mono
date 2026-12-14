@@ -289,12 +289,18 @@ catalogs:
     knip:
       specifier: ^6.44.0
       version: 6.44.0
+    magic-string:
+      specifier: ^1.4.5
+      version: 1.4.5
     oxc-parser:
       specifier: 0.161.0
       version: 0.161.0
     oxc-transform-react:
       specifier: ^0.152.0
       version: 0.152.0
+    oxc-walker:
+      specifier: ^1.1.1
+      version: 1.1.1
     oxfmt:
       specifier: 0.79.0
       version: 0.79.0
@@ -472,9 +478,15 @@ importers:
       '@stylexjs/eslint-plugin':
         specifier: 'catalog:'
         version: 0.19.2
+      magic-string:
+        specifier: 'catalog:'
+        version: 1.4.5
       oxc-parser:
         specifier: 'catalog:'
         version: 0.161.0
+      oxc-walker:
+        specifier: 'catalog:'
+        version: 1.1.1(@oxc-project/types@0.161.0)(oxc-parser@0.161.0)(rolldown@1.4.0)
     devDependencies:
       '@stylexjs/stylex':
         specifier: 'catalog:'
@@ -4915,6 +4927,20 @@ packages:
   oxc-transform-react@0.152.0:
     resolution: {integrity: sha512-CAx+SKDU4uSOmQnyn7daMj/v/h8tF3fnaUMi4yImKAARPnXV0BieHe/qw1LTcK4KlnIuAhpfUJfSfNKIBh8HqQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
+
+  oxc-walker@1.1.1:
+    resolution: {integrity: sha512-Hwd7dq28zu/Er99+bpWp16CGwFrhyalJh0W3JOB7XpPvgWo3MqMi2ksWGKuzzA9zt50mJ2pIUwR5lpAdZ9ACNQ==}
+    peerDependencies:
+      '@oxc-project/types': '>=0.98.0'
+      oxc-parser: '>=0.98.0'
+      rolldown: '>=1.0.0'
+    peerDependenciesMeta:
+      '@oxc-project/types':
+        optional: true
+      oxc-parser:
+        optional: true
+      rolldown:
+        optional: true
 
   oxfmt@0.79.0:
     resolution: {integrity: sha512-92iLHGxAgtYk6jLp/1ZBnEeABveNduHZgMDQj7tyqO9iafuJG3q+YHJq0R5Aa4YT+E6xswMQXdmPZYMwynS8ig==}
@@ -9828,6 +9854,12 @@ snapshots:
       '@oxc-transform-react/binding-win32-arm64-msvc': 0.152.0
       '@oxc-transform-react/binding-win32-ia32-msvc': 0.152.0
       '@oxc-transform-react/binding-win32-x64-msvc': 0.152.0
+
+  oxc-walker@1.1.1(@oxc-project/types@0.161.0)(oxc-parser@0.161.0)(rolldown@1.4.0):
+    optionalDependencies:
+      '@oxc-project/types': 0.161.0
+      oxc-parser: 0.161.0
+      rolldown: 1.4.0
 
   oxfmt@0.79.0(vite-plus@1.8.0(@types/node@26.4.1)(@vitest/browser-playwright@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.1)(jiti@2.7.0)(playwright@1.64.1)(terser@5.49.0)(typescript@7.0.2)(yaml@2.9.1)):
     dependencies:
