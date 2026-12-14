@@ -4,6 +4,8 @@ import viteReact from '@vitejs/plugin-react'
 import { playwright } from '@vitest/browser-playwright'
 import { defineConfig } from 'vite-plus'
 
+import { invariantPlugin } from '../../packages/config/src/vite/invariant.ts'
+
 const basepath = (process.env.VITE_BASE_PATH ?? '') + '/'
 
 const config = defineConfig({
@@ -12,7 +14,10 @@ const config = defineConfig({
 		exclude: ['@astryxdesign/core'],
 	},
 	resolve: { tsconfigPaths: true },
-	plugins: [viteReact({ compiler: true })],
+	plugins: [
+		invariantPlugin({ packages: ['@prncss-xyz/react-utils'] }),
+		viteReact({ compiler: true }),
+	],
 	test: {
 		browser: {
 			enabled: true,
