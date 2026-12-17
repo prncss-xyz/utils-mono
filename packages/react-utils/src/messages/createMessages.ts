@@ -55,18 +55,18 @@ export function configMulti<Locale extends string>(
 		})
 }
 
+type MessageMembers<Ctx extends object, O extends AnyMessages<Ctx>> = {
+	[K in keyof O]: O[K] extends AnyFunction
+		? O[K] extends (ctx: Ctx, ...args: infer Args) => infer R
+			? (...args: Args) => R
+			: never
+		: O[K]
+}
+
 function coreLocale<Ctx extends object, O extends AnyMessages<Ctx>>(
 	ctx: Ctx,
 	conf: O,
-): Prettify<
-	{
-		[K in keyof O]: O[K] extends AnyFunction
-			? O[K] extends (ctx: Ctx, ...args: infer Args) => infer R
-				? (...args: Args) => R
-				: never
-			: O[K]
-	} & Ctx
-> {
+): Prettify<MessageMembers<Ctx, O> & Ctx> {
 	return new Proxy({} as any, {
 		get(_, k: string) {
 			if (k in conf) {
