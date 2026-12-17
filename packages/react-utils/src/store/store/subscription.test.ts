@@ -12,7 +12,7 @@ import {
 	type ResolvedAtom,
 } from '.'
 import { snapshotOf } from '../snapshot'
-import { flushMicrotask, type Value } from './utils.testing'
+import { defined, flushMicrotask, type Value } from './utils.testing'
 
 type Subscribable = Pick<ResolvedAtom<number, never>, 'subscribe'>
 
@@ -179,12 +179,13 @@ async function run(
 		if (step.type === 'subscribe') {
 			disposers.push(
 				(step.other ? subscribeOther : target.subscribe)(
-					callbacks[step.callback]!,
+					defined(callbacks[step.callback]),
 				),
 			)
 			return
 		}
-		if (disposers.length > 0) disposers[step.handle % disposers.length]!()
+		if (disposers.length > 0)
+			defined(disposers[step.handle % disposers.length])()
 	}
 	function applyModel(step: Action) {
 		if (step.type === 'subscribe') {
@@ -199,11 +200,21 @@ async function run(
 			return
 		}
 		if (model.length === 0) return
-		const handle = model[step.handle % model.length]!
+		const handle = defined(model[step.handle % model.length])
 		if (!handle.active) return
 		handle.active = false
 		if (--handle.registration.references === 0)
 			registrations.delete(handle.callback)
+	}
+	function deliverModel() {
+		if (registrations.size === 0 || counter === baseline) return
+		baseline = counter
+		const snapshot = [...registrations]
+		for (const [callback, registration] of snapshot)
+			if (registrations.get(callback) === registration) {
+				expected.push(callback)
+				for (const inner of defined(scripts[callback])) applyModel(inner)
+			}
 	}
 
 	for (const [index, step] of operations.entries()) {
@@ -214,15 +225,7 @@ async function run(
 				store.send(source, ++counter)
 				break
 			case 'yield': {
-				if (registrations.size > 0 && counter !== baseline) {
-					baseline = counter
-					const snapshot = [...registrations]
-					for (const [callback, registration] of snapshot)
-						if (registrations.get(callback) === registration) {
-							expected.push(callback)
-							for (const inner of scripts[callback]!) applyModel(inner)
-						}
-				}
+				deliverModel()
 				await flushMicrotask()
 				expect(calls, report(`${label}: delivered callbacks`)).toEqual(expected)
 				expect(violations, report(label)).toEqual([])

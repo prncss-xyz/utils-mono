@@ -128,7 +128,7 @@ describe('createResponsiveImage', { timeout: 30_000 }, () => {
 		expect(sources).toHaveLength(2)
 		expect(sources[0]).toMatch(/^\/base\/gen\/[a-f0-9]{12}\.avif 200w$/)
 		expect(sources[1]).toMatch(/ 100w$/)
-		expect(image.src).toBe(sources[0]!.split(' ')[0])
+		expect(image.src).toBe(sources[0]?.split(' ')[0])
 		expect(await readFiles(emittedDir)).toHaveLength(2)
 	})
 })

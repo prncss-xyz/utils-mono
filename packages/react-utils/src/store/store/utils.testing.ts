@@ -122,7 +122,16 @@ export function createStubState(): StoreState {
 
 export type Value<A> = A extends fc.Arbitrary<infer V> ? V : never
 
-export { flushMicrotask } from '../../utils.testing'
+export { defined, flushMicrotask } from '../../utils.testing'
+
+/**
+ * Removes and returns the item at `slot` modulo the length of `items`, or
+ * returns `undefined` when `items` is empty.
+ */
+export function takeSlot<T>(items: T[], slot: number): T | undefined {
+	if (items.length === 0) return undefined
+	return items.splice(slot % items.length, 1)[0]
+}
 
 export function internalInstance<S, Args extends unknown[]>(
 	store: Store,

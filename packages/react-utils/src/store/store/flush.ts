@@ -47,8 +47,8 @@ function collect<S>(
 	reconciles: Set<Instance<any>>,
 ) {
 	const stack = [collectInstance(state, instance, affected, reconciles)]
-	while (stack.length > 0) {
-		const next = stack[stack.length - 1]!.next()
+	for (let top = stack.at(-1); top; top = stack.at(-1)) {
+		const next = top.next()
 		if (next.done) stack.pop()
 		else stack.push(collectInstance(state, next.value, affected, reconciles))
 	}
@@ -222,17 +222,14 @@ export function flush(state: StoreState) {
 	settle(state, mounts, true)
 	for (const instance of effects) {
 		effects.delete(instance)
-		if (instance.mountCount > 0 && !isOrphaned(instance)) {
-			const lifecycle = instance.effectLifecycle
-			let changed = !lifecycle
-			if (lifecycle)
-				for (const [dep, value] of lifecycle.observed)
-					if (!Object.is(peekInstance(state, dep), value)) changed = true
-			if (changed) {
-				state.phase.runningEffect = instance
-				runEffect(state, instance, mounts)
-				state.phase.runningEffect = undefined
-			}
+		if (
+			instance.mountCount > 0 &&
+			!isOrphaned(instance) &&
+			needsEffectRun(state, instance)
+		) {
+			state.phase.runningEffect = instance
+			runEffect(state, instance, mounts)
+			state.phase.runningEffect = undefined
 		}
 		settle(state, mounts, true)
 	}
@@ -243,6 +240,19 @@ export function flush(state: StoreState) {
 	scheduleEvictions(state, pendingFamilyEvictions)
 	recycleTasks(state, tasks)
 	resolveSettled(state)
+}
+
+/**
+ * Whether the effect has not run yet or a value it observed changed. Every
+ * observed dependency is read, even after a change is found.
+ */
+function needsEffectRun(state: StoreState, instance: Instance<any>) {
+	const lifecycle = instance.effectLifecycle
+	let changed = !lifecycle
+	if (lifecycle)
+		for (const [dep, value] of lifecycle.observed)
+			if (!Object.is(peekInstance(state, dep), value)) changed = true
+	return changed
 }
 
 type MountWalk = {
@@ -258,14 +268,10 @@ function* walkMount(
 	node: Instance<any>,
 ): Generator<Instance<any>, boolean, boolean> {
 	state.mountWalks++
-	if (walk.revision !== state.mountRevision) {
-		walk.visited.clear()
-		walk.visiting.clear()
-		walk.revision = state.mountRevision
-	}
-	if (walk.visited.has(node) || walk.visiting.has(node)) return false
+	syncWalkRevision(state, walk)
+	if (isWalked(walk, node)) return false
 	walk.visiting.add(node)
-	if (node.mountCount === 0 || node.symbol.type === 'effect') {
+	if (skipsMount(node)) {
 		mounts.delete(node)
 		walk.visiting.delete(node)
 		return false
@@ -286,17 +292,34 @@ function* walkMount(
 	}
 	mounts.delete(node)
 	const before = state.mountRevision
-	if (!node.mountLifecycle) {
-		const changes = new Set<Instance<any>>()
-		state.phase.changes = changes
-		mount(state, node)
-		state.phase.changes = undefined
-		propagateChanges(state, changes)
-	}
+	if (!node.mountLifecycle) mountAndPropagate(state, node)
 	walk.visiting.delete(node)
 	if (before !== state.mountRevision) return true
 	walk.visited.add(node)
 	return dependencyRequestedRewalk
+}
+
+function syncWalkRevision(state: StoreState, walk: MountWalk) {
+	if (walk.revision === state.mountRevision) return
+	walk.visited.clear()
+	walk.visiting.clear()
+	walk.revision = state.mountRevision
+}
+
+function isWalked(walk: MountWalk, node: Instance<any>) {
+	return walk.visited.has(node) || walk.visiting.has(node)
+}
+
+function skipsMount(node: Instance<any>) {
+	return node.mountCount === 0 || node.symbol.type === 'effect'
+}
+
+function mountAndPropagate(state: StoreState, node: Instance<any>) {
+	const changes = new Set<Instance<any>>()
+	state.phase.changes = changes
+	mount(state, node)
+	state.phase.changes = undefined
+	propagateChanges(state, changes)
 }
 
 /**
@@ -321,8 +344,8 @@ function settleMount(state: StoreState, mounts: Set<Instance<any>>) {
 	for (const instance of mounts) {
 		const stack = [walkMount(state, mounts, walk, instance)]
 		let rewalk = false
-		while (stack.length > 0) {
-			const next = stack[stack.length - 1]!.next(rewalk)
+		for (let top = stack.at(-1); top; top = stack.at(-1)) {
+			const next = top.next(rewalk)
 			if (next.done) {
 				stack.pop()
 				rewalk = next.value
@@ -340,8 +363,8 @@ function reconcile(
 	reconciles: Set<Instance<any>>,
 ) {
 	const stack = [reconcileInstance(state, instance, reconciles)]
-	while (stack.length > 0) {
-		const next = stack[stack.length - 1]!.next()
+	for (let top = stack.at(-1); top; top = stack.at(-1)) {
+		const next = top.next()
 		if (next.done) stack.pop()
 		else stack.push(reconcileInstance(state, next.value, reconciles))
 	}

@@ -1,3 +1,4 @@
+import { invariant } from '@prncss-xyz/react-utils'
 import {
 	createRootRoute,
 	createRoute,
@@ -58,6 +59,7 @@ declare module '@tanstack/react-router' {
 	}
 }
 
-createRoot(document.getElementById('root')!).render(
-	<RouterProvider router={router} />,
-)
+const rootElement = document.getElementById('root')
+invariant(rootElement, 'The root element must exist')
+
+createRoot(rootElement).render(<RouterProvider router={router} />)

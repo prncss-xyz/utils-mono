@@ -20,6 +20,11 @@ const guardPrefix = 'import.meta.env.PROD ? undefined : ('
  */
 export type InvariantSourceMatcher = (source: string) => Promise<boolean>
 
+function withoutQuery(id: string) {
+	const end = id.indexOf('?')
+	return end === -1 ? id : id.slice(0, end)
+}
+
 function exportName(name: ModuleExportName) {
 	return name.type === 'Literal' ? name.value : name.name
 }
@@ -44,7 +49,8 @@ export async function guardInvariantMessages(
 ): Promise<{ code: string; map: SourceMap } | null> {
 	const scopeTracker = new ScopeTracker({ preserveExitedScopes: true })
 	const { program, errors } = parseAndWalk(code, filename, { scopeTracker })
-	if (errors.length > 0) throw new Error(`${filename}: ${errors[0]!.message}`)
+	const [error] = errors
+	if (error) throw new Error(`${filename}: ${error.message}`)
 	scopeTracker.freeze()
 
 	const specifiers = new Set<ImportDeclarationSpecifier>()
@@ -119,7 +125,7 @@ export function createPackageMatcher(packages: readonly string[]) {
 		return name
 	}
 	return (id: string) => {
-		const path = id.split('?')[0]!
+		const path = withoutQuery(id)
 		const name = isAbsolute(path)
 			? directoryPackage(dirname(path))
 			: specifierPackage(path)
@@ -153,7 +159,7 @@ export function invariantPlugin({ packages }: InvariantPluginOptions): Plugin {
 			async handler(code, id) {
 				return guardInvariantMessages(
 					code,
-					id.split('?')[0]!,
+					withoutQuery(id),
 					async (source) => {
 						const resolved = await this.resolve(source, id)
 						return resolved !== null && belongs(resolved.id)

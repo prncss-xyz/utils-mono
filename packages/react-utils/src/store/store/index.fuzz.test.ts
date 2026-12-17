@@ -2,7 +2,7 @@ import fc from 'fast-check'
 import { expect, it } from 'vitest'
 
 import { createStore, derivedAtom, primitiveAtom, type AtomSymbol } from '.'
-import { flushMicrotask } from './utils.testing'
+import { defined, flushMicrotask, takeSlot } from './utils.testing'
 
 const value = fc.integer({ min: 0, max: 4 })
 const dependency = fc.integer({ min: 0, max: 9 })
@@ -68,19 +68,24 @@ it('matches a reference evaluation across random derived graphs', async () => {
 				primitiveAtom(initial),
 			)
 			const nodes = [...primitives] as AtomSymbol<number, never>[]
+			function nodeAt(index: number) {
+				return defined(nodes[index])
+			}
 			for (const { a, b, c, modulus } of graph.derived) {
 				nodes.push(
 					derivedAtom((read) =>
-						read(nodes[a]!) % modulus === 0
-							? read(nodes[b]!)
-							: read(nodes[c]!) % modulus,
+						read(nodeAt(a)) % modulus === 0
+							? read(nodeAt(b))
+							: read(nodeAt(c)) % modulus,
 					),
 				)
 			}
 			const expected = [...graph.primitives]
 			function reference(index: number): number {
-				if (index < primitives.length) return expected[index]!
-				const { a, b, c, modulus } = graph.derived[index - primitives.length]!
+				if (index < primitives.length) return defined(expected[index])
+				const { a, b, c, modulus } = defined(
+					graph.derived[index - primitives.length],
+				)
 				return reference(a) % modulus === 0
 					? reference(b)
 					: reference(c) % modulus
@@ -90,47 +95,47 @@ it('matches a reference evaluation across random derived graphs', async () => {
 			function report(label: string) {
 				return `${label}\nsteps:\n${steps.join('\n')}`
 			}
+			function checkRead(step: string, derived: number) {
+				for (const [index, primitive] of primitives.entries())
+					expect(
+						store.peek(primitive),
+						report(`${step}: primitive ${index}`),
+					).toBe(expected[index])
+				const index = primitives.length + derived
+				expect(
+					store.peek(nodeAt(index)),
+					report(`${step}: node ${index}`),
+				).toBe(reference(index))
+			}
 			try {
 				for (const [position, operation] of operations.entries()) {
 					const step = `step ${position} ${JSON.stringify(operation)}`
 					steps.push(step)
 					switch (operation.type) {
 						case 'write':
-							store.send(primitives[operation.primitive]!, operation.value)
+							store.send(
+								defined(primitives[operation.primitive]),
+								operation.value,
+							)
 							expected[operation.primitive] = operation.value
 							break
 						case 'subscribe':
 							unsubscribes.push(
 								store.subscribe(
-									nodes[primitives.length + operation.derived]!,
+									nodeAt(primitives.length + operation.derived),
 									() => {},
 								),
 							)
 							break
 						case 'unsubscribe':
-							/** Select an active subscription modulo its count; no active subscriptions means no-op. */
-							if (unsubscribes.length > 0)
-								unsubscribes.splice(
-									operation.slot % unsubscribes.length,
-									1,
-								)[0]!()
+							takeSlot(unsubscribes, operation.slot)?.()
 							break
 						case 'yield':
 							await flushMicrotask()
 							break
-						case 'read': {
-							for (const [index, primitive] of primitives.entries())
-								expect(
-									store.peek(primitive),
-									report(`${step}: primitive ${index}`),
-								).toBe(expected[index])
-							const index = primitives.length + operation.derived
-							expect(
-								store.peek(nodes[index]!),
-								report(`${step}: node ${index}`),
-							).toBe(reference(index))
+						case 'read':
+							checkRead(step, operation.derived)
 							break
-						}
 					}
 				}
 			} finally {

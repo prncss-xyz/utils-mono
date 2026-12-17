@@ -42,7 +42,7 @@ const jsPlugins: ExternalPluginEntry[] = [
  * JS plugins named in the `oxlintJsPlugins` field of this package's manifest,
  * an object from plugin alias to package name, are resolved from this package
  * and loaded through `jsPlugins`, along with this package's own
- * `max-file-length` plugin, whose rule is on with a limit of 20000 UTF-16 code
+ * `max-file-length` plugin, whose rule is on with a limit of 7000 UTF-16 code
  * units.
  *
  * The `jsx-a11y` rules apply only to JSX and TSX files. `no-console` is off in
@@ -112,9 +112,16 @@ const lintConfig: OxlintConfig = {
 		typeAware: true,
 	},
 	rules: {
+		complexity: ['error', 10],
 		'constructor-super': 'error',
 		'for-direction': 'error',
 		'func-style': ['error', 'declaration', { allowTypeAnnotation: true }],
+		'max-depth': ['error', { max: 4 }],
+		'max-lines-per-function': [
+			'error',
+			{ max: 12, skipBlankLines: false, skipComments: false, IIFEs: true },
+		],
+		'max-params': ['error', 3],
 		'no-array-constructor': 'error',
 		'no-async-promise-executor': 'error',
 		'no-case-declarations': 'error',
@@ -180,6 +187,10 @@ const lintConfig: OxlintConfig = {
 		'no-useless-escape': 'error',
 		'no-useless-rename': ['error'],
 		'no-var': 'error',
+		'no-warning-comments': [
+			'error',
+			{ terms: ['todo', 'fixme', 'xxx', 'hack'], location: 'anywhere' },
+		],
 		'no-with': 'error',
 		'object-shorthand': ['error', 'always'],
 		'prefer-const': 'error',
@@ -190,20 +201,26 @@ const lintConfig: OxlintConfig = {
 		'sort-vars': 'error',
 		'import/no-duplicates': 'error',
 		'import/no-cycle': 'error',
-		'max-file-length/max-file-length': ['error', { utf16: 20_000 }],
+		'max-file-length/max-file-length': ['error', { utf16: 7_000 }],
+		/**
+		 * `smart` rather than `always` is deliberate: it allows `== null` and
+		 * `!= null`, which match both `null` and `undefined`.
+		 */
 		eqeqeq: ['error', 'smart'],
 		yoda: ['error', 'never', { onlyEquality: true }],
 		'typescript/await-thenable': 'error',
 		'typescript/ban-ts-comment': 'error',
 		'typescript/no-duplicate-enum-values': 'error',
 		'typescript/no-empty-object-type': 'off',
-		'typescript/no-explicit-any': 'off',
+		'typescript/no-explicit-any': 'error',
 		'typescript/no-extra-non-null-assertion': 'error',
 		'typescript/no-floating-promises': 'error',
+		'typescript/no-inferrable-types': 'error',
 		'typescript/no-misused-new': 'error',
 		'typescript/no-misused-promises': 'error',
 		'typescript/no-namespace': 'error',
 		'typescript/no-non-null-asserted-optional-chain': 'error',
+		'typescript/no-non-null-assertion': 'error',
 		'typescript/no-require-imports': 'error',
 		'typescript/no-this-alias': 'error',
 		'typescript/no-unnecessary-type-constraint': 'error',

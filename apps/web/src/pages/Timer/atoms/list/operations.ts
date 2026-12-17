@@ -58,16 +58,15 @@ export function remove({ target }: { target: string }, state: AllListsState) {
 	if (list.items.length === 1) return clearList({ list: key }, state)
 	const index = list.items.findIndex(({ id }) => id === target)
 	const items = list.items.filter(({ id }) => id !== target)
+	const next = items[Math.min(index, items.length - 1)]
+	invariant(next, 'The next item must exist')
 	return {
 		lists: {
 			...state.lists,
 			[key]: {
 				...list,
 				items,
-				active:
-					list.active === target
-						? items[Math.min(index, items.length - 1)]!.id
-						: list.active,
+				active: list.active === target ? next.id : list.active,
 			},
 		},
 	}
@@ -76,6 +75,8 @@ export function remove({ target }: { target: string }, state: AllListsState) {
 export function clone({ source }: { source: string }, state: AllListsState) {
 	const [key, list] = findList(source, state)
 	const index = list.items.findIndex(({ id }) => id === source)
+	const item = list.items[index]
+	invariant(item, 'The item to clone must exist')
 	return {
 		nextItemId: state.nextItemId + 1,
 		lists: {
@@ -84,7 +85,7 @@ export function clone({ source }: { source: string }, state: AllListsState) {
 				...list,
 				items: [
 					...list.items.slice(0, index + 1),
-					{ ...list.items[index]!, id: String(state.nextItemId) },
+					{ ...item, id: String(state.nextItemId) },
 					...list.items.slice(index + 1),
 				],
 			},

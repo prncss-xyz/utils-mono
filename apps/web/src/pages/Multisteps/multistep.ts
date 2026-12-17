@@ -1,4 +1,4 @@
-import { type Tags } from '@prncss-xyz/react-utils'
+import { invariant, type Tags } from '@prncss-xyz/react-utils'
 
 type Event<T extends Record<any, (...args: any[]) => any>> = Tags<{
 	[K in keyof T]: Parameters<T[K]>[0]
@@ -55,7 +55,9 @@ export function multistep<State extends Record<any, any>, Exit = never>() {
 					return apply(steps[state.type] as any, {
 						payload: state.payload,
 						send: (message: any) => {
-							const next: any = transitions[state.type][message.type]!(
+							const transition = transitions[state.type][message.type]
+							invariant(transition, 'The transition must exist')
+							const next: any = transition(
 								message.payload,
 								state.payload as any,
 							)

@@ -15,7 +15,8 @@ export function getInstance<S, Key, Args extends unknown[]>(
 			symbol.type === 'family',
 		'effect atoms have no value',
 	)
-	if (symbol.type === 'family') return getFamilyInstance(state, symbol, key!)
+	if (symbol.type === 'family')
+		return getFamilyInstance(state, symbol, key as Key)
 	let res = state.instances.get(symbol) as Instance<S> | undefined
 	if (res === undefined) {
 		res = createInstance(state, symbol)

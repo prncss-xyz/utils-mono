@@ -16,6 +16,7 @@ import {
 	countOperations,
 	createStore,
 	createStubState,
+	defined,
 	flushMicrotask,
 	inspect,
 	internalInstance,
@@ -483,8 +484,8 @@ describe('runtime lifecycle scenarios', () => {
 			store.send(stage, 1)
 
 			expect(() => flush(state)).not.toThrow()
-			expect(ownerCount(state.instances.get(parent)!)).toBe(1)
-			expect(ownerCount(state.instances.get(child)!)).toBe(0)
+			expect(ownerCount(defined(state.instances.get(parent)))).toBe(1)
+			expect(ownerCount(defined(state.instances.get(child)))).toBe(0)
 			unmountChild()
 			unmountParent()
 		},
@@ -550,7 +551,7 @@ describe('runtime lifecycle scenarios', () => {
 		const unmount = store.mountEffect(
 			effectAtom((read) => {
 				getters.push(read)
-				if (read(source) === 1) values.push(getters[0]!(resource))
+				if (read(source) === 1) values.push(defined(getters[0])(resource))
 			}),
 		)
 		await flushMicrotask()

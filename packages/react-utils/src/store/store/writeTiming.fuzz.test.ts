@@ -10,7 +10,7 @@ import {
 	type Write,
 } from '.'
 import { RESET } from '../../functions'
-import { flushMicrotask, type Value } from './utils.testing'
+import { defined, flushMicrotask, takeSlot, type Value } from './utils.testing'
 
 const PRIMITIVES = 3
 const small = fc.integer({ min: 0, max: 4 })
@@ -207,7 +207,7 @@ function readerValue(
 	primitiveValue: (index: number) => number,
 ): number {
 	if (node < PRIMITIVES) return primitiveValue(node)
-	const { a, b, weight } = graph.readers[node - PRIMITIVES]!
+	const { a, b, weight } = defined(graph.readers[node - PRIMITIVES])
 	return (
 		readerValue(graph, a, primitiveValue) * weight +
 		readerValue(graph, b, primitiveValue)
@@ -230,19 +230,26 @@ async function run(
 	const store = createStore()
 	const primitives = graph.initial.map((initial) => primitiveAtom(initial))
 	const nodes: AtomSymbol<number, never>[] = [...primitives] as never
-	for (const { a, b, weight } of graph.readers)
-		nodes.push(
-			derivedAtom((read) => read(nodes[a]!) * weight + read(nodes[b]!)),
-		)
+	function nodeAt(node: number) {
+		return defined(nodes[node])
+	}
+	function primitiveAt(index: number) {
+		return defined(primitives[index])
+	}
+	nodes.push(
+		...graph.readers.map(({ a, b, weight }) =>
+			derivedAtom((read) => read(nodeAt(a)) * weight + read(nodeAt(b))),
+		),
+	)
 	const realTrace: string[] = []
 	const setters: AtomSymbol<never, [number]>[] = []
 	function realContext(read: Read, write: Write): Context {
 		return {
-			read: (node) => read(nodes[node]!),
+			read: (node) => read(nodeAt(node)),
 			send: (action) => {
 				if (action.type === 'setter')
-					return write(setters[action.index]!, action.argument)
-				const atom = primitives[action.index]!
+					return write(defined(setters[action.index]), action.argument)
+				const atom = primitiveAt(action.index)
 				const { event } = action
 				switch (event.type) {
 					case 'value':
@@ -269,6 +276,9 @@ async function run(
 	const current = [...graph.initial]
 	const baselines = [...graph.initial]
 	const changes = new Set<number>()
+	function currentAt(index: number) {
+		return defined(current[index])
+	}
 	function assign(index: number, value: number) {
 		if (Object.is(value, current[index])) return
 		current[index] = value
@@ -276,11 +286,11 @@ async function run(
 	}
 	const modelTrace: string[] = []
 	const modelContext: Context = {
-		read: (node) => readerValue(graph, node, (index) => current[index]!),
+		read: (node) => readerValue(graph, node, currentAt),
 		send: (action) => {
 			if (action.type === 'setter')
 				return runSetter(
-					graph.setters[action.index]!,
+					defined(graph.setters[action.index]),
 					modelContext,
 					action.argument,
 				)
@@ -290,10 +300,10 @@ async function run(
 					return assign(index, event.value)
 				case 'update': {
 					modelTrace.push(`update n${index} from ${current[index]}`)
-					return assign(index, current[index]! + event.delta)
+					return assign(index, currentAt(index) + event.delta)
 				}
 				case 'reset':
-					return assign(index, graph.initial[index]!)
+					return assign(index, defined(graph.initial[index]))
 			}
 		},
 		trace: modelTrace,
@@ -311,8 +321,30 @@ async function run(
 	function checkCurrent(step: string) {
 		for (const [node, atom] of nodes.entries())
 			expect(store.peek(atom), report(`${step}: peek n${node}`)).toBe(
-				readerValue(graph, node, (index) => current[index]!),
+				readerValue(graph, node, currentAt),
 			)
+	}
+	function subscribe(watched: number, bumps: number) {
+		if (!subscriptions.some(({ primitive }) => primitive === watched))
+			baselines[watched] = currentAt(watched)
+		subscriptions.push({
+			primitive: watched,
+			bumps,
+			dispose: store.subscribe(primitiveAt(watched), () => {
+				store.send(primitiveAt(bumps), (value) => value + 1)
+			}),
+		})
+	}
+	function modelFlush() {
+		const roots = [...changes]
+		changes.clear()
+		const snapshot = [...subscriptions]
+		for (const root of roots) {
+			if (Object.is(current[root], baselines[root])) continue
+			baselines[root] = currentAt(root)
+			for (const { primitive: watched, bumps } of snapshot)
+				if (watched === root) assign(bumps, currentAt(bumps) + 1)
+		}
 	}
 
 	try {
@@ -331,43 +363,20 @@ async function run(
 					checkCurrent(step)
 					break
 				}
-				case 'subscribe': {
-					const { primitive: watched, bumps } = operation
-					if (!subscriptions.some(({ primitive }) => primitive === watched))
-						baselines[watched] = current[watched]!
-					subscriptions.push({
-						primitive: watched,
-						bumps,
-						dispose: store.subscribe(primitives[watched]!, () => {
-							store.send(primitives[bumps]!, (value) => value + 1)
-						}),
-					})
+				case 'subscribe':
+					subscribe(operation.primitive, operation.bumps)
 					break
-				}
-				case 'unsubscribe': {
-					if (subscriptions.length === 0) break
-					subscriptions
-						.splice(operation.slot % subscriptions.length, 1)[0]!
-						.dispose()
+				case 'unsubscribe':
+					takeSlot(subscriptions, operation.slot)?.dispose()
 					break
-				}
 				case 'peek':
 					checkCurrent(step)
 					break
-				case 'yield': {
-					const roots = [...changes]
-					changes.clear()
-					const snapshot = [...subscriptions]
-					for (const root of roots) {
-						if (Object.is(current[root], baselines[root])) continue
-						baselines[root] = current[root]!
-						for (const { primitive: watched, bumps } of snapshot)
-							if (watched === root) assign(bumps, current[bumps]! + 1)
-					}
+				case 'yield':
+					modelFlush()
 					await flushMicrotask()
 					checkCurrent(step)
 					break
-				}
 			}
 		}
 	} finally {

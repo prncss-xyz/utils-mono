@@ -33,7 +33,9 @@ export function plural(opts?: Intl.PluralRulesOptions) {
 			},
 		): T {
 			const rules = new Intl.PluralRules(locale, opts)
-			return choices[`=${n}`] ?? choices[rules.select(n)] ?? choices.other!
+			return (
+				choices[`=${n}`] ?? choices[rules.select(n)] ?? (choices.other as T)
+			)
 		}
 	}
 }

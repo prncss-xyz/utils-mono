@@ -11,10 +11,12 @@ import {
 import {
 	consumerCount,
 	createStore,
+	defined,
 	flushMicrotask,
 	inspect,
 	mountedDependencyCount,
 	ownerCount,
+	takeSlot,
 	type Value,
 } from '../utils.testing'
 
@@ -102,6 +104,7 @@ export const scenario = graph.chain((graph) => {
 })
 
 type Graph = Value<typeof graph>
+type Operation = Value<typeof scenario>['operations'][number]
 
 /**
  * Models value reachability, direct effect reads and owner-scoped children.
@@ -148,26 +151,28 @@ export async function run(
 	const liveChildren = new Set<string>()
 	const violations: string[] = []
 	let flushing = false
+	function derivedSpec(node: number) {
+		return defined(graph.derived[node - primitiveCount])
+	}
 	function spec(node: number) {
 		return node < primitiveCount
-			? graph.primitives[node]!
-			: graph.derived[node - primitiveCount]!
+			? defined(graph.primitives[node])
+			: derivedSpec(node)
 	}
 	function value(node: number, values = current): number {
-		if (node < primitiveCount) return values[node]!
-		const { a, b, c, modulus } = graph.derived[node - primitiveCount]!
+		if (node < primitiveCount) return defined(values[node])
+		const { a, b, c, modulus } = derivedSpec(node)
 		return value(a, values) % modulus === 0
 			? value(b, values)
 			: value(c, values) % modulus
 	}
 	function direct(node: number, values = current): number[] {
 		if (node < primitiveCount) return []
-		const { a, b, c, modulus } = graph.derived[node - primitiveCount]!
+		const { a, b, c, modulus } = derivedSpec(node)
 		return [a, value(a, values) % modulus === 0 ? b : c]
 	}
 	function effectReads(node: number, values = current) {
-		return node >= primitiveCount &&
-			graph.derived[node - primitiveCount]!.inlined
+		return node >= primitiveCount && derivedSpec(node).inlined
 			? direct(node, values)
 			: [node]
 	}
@@ -219,6 +224,23 @@ export async function run(
 			}
 		})
 	}
+	function unmount(node: number) {
+		if (!liveMounts.delete(node)) violations.push(`n${node} unmounted twice`)
+		log.push(`unmount n${node}`)
+		for (const [effect, { reads }] of liveEffects)
+			if (reads.includes(node))
+				violations.push(
+					`n${node} unmounted while directly read by effect n${effect}`,
+				)
+		for (const consumer of liveMounts)
+			if (
+				closure(direct(consumer)).has(node) &&
+				closure(direct(consumer, prior), prior).has(node)
+			)
+				violations.push(
+					`n${node} released before mounted consumer n${consumer}`,
+				)
+	}
 	function options(node: number) {
 		return {
 			onMount:
@@ -245,33 +267,20 @@ export async function run(
 									violations.push(
 										`n${node} released while roots reach it before and after the flush`,
 									)
-								if (!spec(node).mount) return
-								if (!liveMounts.delete(node))
-									violations.push(`n${node} unmounted twice`)
-								log.push(`unmount n${node}`)
-								for (const [effect, { reads }] of liveEffects)
-									if (reads.includes(node))
-										violations.push(
-											`n${node} unmounted while directly read by effect n${effect}`,
-										)
-								for (const consumer of liveMounts)
-									if (
-										closure(direct(consumer)).has(node) &&
-										closure(direct(consumer, prior), prior).has(node)
-									)
-										violations.push(
-											`n${node} released before mounted consumer n${consumer}`,
-										)
+								if (spec(node).mount) unmount(node)
 							}
 						}
 					: undefined,
 		}
 	}
 	const nodes: AtomSymbol<number, any>[] = []
+	function nodeAt(node: number) {
+		return defined(nodes[node])
+	}
 	const effectGetters: ((read: Read) => number)[] = []
 	for (const [index, { initial }] of graph.primitives.entries()) {
 		nodes.push(primitiveAtom(initial, options(index)))
-		effectGetters.push((read) => read(nodes[index]!))
+		effectGetters.push((read) => read(nodeAt(index)))
 	}
 	for (const [
 		index,
@@ -279,12 +288,12 @@ export async function run(
 	] of graph.derived.entries()) {
 		const node = primitiveCount + index
 		function getter(read: Read) {
-			return read(nodes[a]!) % modulus === 0
-				? read(nodes[b]!)
-				: read(nodes[c]!) % modulus
+			return read(nodeAt(a)) % modulus === 0
+				? read(nodeAt(b))
+				: read(nodeAt(c)) % modulus
 		}
 		nodes.push(derivedAtom(getter, undefined, options(node)) as never)
-		effectGetters.push(inlined ? getter : (read) => read(nodes[node]!))
+		effectGetters.push(inlined ? getter : (read) => read(nodeAt(node)))
 	}
 	const effects = effectGetters.map((getter, node) =>
 		effectAtom(getter, (next, _last, _read, _write, mountEffect) => {
@@ -319,39 +328,59 @@ export async function run(
 		prior = [...current]
 		for (const subscription of subscriptions) subscription.values = prior
 	}
+	function checkSettled(node: number, reachable: Set<number>) {
+		if (spec(node).mount && liveMounts.has(node) !== reachable.has(node))
+			violations.push(`n${node} mount reachability mismatch`)
+		const active =
+			spec(node).effect &&
+			subscriptions.some((subscription) => subscription.node === node)
+		if (liveEffects.has(node) !== active)
+			violations.push(`n${node} effect reachability mismatch`)
+		const live = liveEffects.get(node)
+		if (active && live)
+			expect(live.value, report(`n${node} stale effect`)).toBe(value(node))
+		if (
+			spec(node).effect &&
+			liveChildren.has(`mount ${node}`) !== reachable.has(node)
+		)
+			violations.push(`n${node} mount child mismatch`)
+		if (liveChildren.has(`run ${node}`) !== active)
+			violations.push(`n${node} run child mismatch`)
+	}
 	function check(settled: boolean, label: string) {
 		const reachable = closure(rootReads())
-		if (settled) {
-			for (const node of nodes.keys()) {
-				if (spec(node).mount && liveMounts.has(node) !== reachable.has(node))
-					violations.push(`n${node} mount reachability mismatch`)
-				const active =
-					spec(node).effect &&
-					subscriptions.some((subscription) => subscription.node === node)
-				if (liveEffects.has(node) !== active)
-					violations.push(`n${node} effect reachability mismatch`)
-				if (active && liveEffects.has(node))
-					expect(
-						liveEffects.get(node)!.value,
-						report(`n${node} stale effect`),
-					).toBe(value(node))
-				if (
-					spec(node).effect &&
-					liveChildren.has(`mount ${node}`) !== reachable.has(node)
-				)
-					violations.push(`n${node} mount child mismatch`)
-				if (liveChildren.has(`run ${node}`) !== active)
-					violations.push(`n${node} run child mismatch`)
-			}
-		}
+		if (settled) for (const node of nodes.keys()) checkSettled(node, reachable)
 		expect(violations, report(label)).toEqual([])
 	}
-	for (const [index, operation] of operations.entries()) {
-		const label = `step ${index} ${JSON.stringify(operation)}`
-		steps.push(label)
+	function subscribeDisposingOnChange(
+		operation: Extract<Operation, { type: 'unsubscribeOnChange' }>,
+		label: string,
+	) {
+		if (spec(operation.primitive).effect) return
+		const entry = {
+			node: operation.primitive,
+			values: [...current],
+			dispose: () => {},
+		}
+		entry.dispose = store.subscribe(nodeAt(operation.primitive), () => {
+			const self = subscriptions.indexOf(entry)
+			if (self < 0) {
+				violations.push(`notified after disposal ${label}`)
+				return
+			}
+			subscriptions.splice(self, 1)
+			entry.dispose()
+			takeSlot(subscriptions, operation.slot)?.dispose()
+		})
+		subscriptions.push(entry)
+	}
+	function apply(
+		operation: Exclude<Operation, { type: 'yield' }>,
+		label: string,
+	) {
 		switch (operation.type) {
 			case 'write':
-				store.send(nodes[operation.primitive]!, operation.value)
+				store.send(nodeAt(operation.primitive), operation.value)
 				current[operation.primitive] = operation.value
 				break
 			case 'subscribe':
@@ -359,51 +388,31 @@ export async function run(
 					node: operation.node,
 					values: [...current],
 					dispose: spec(operation.node).effect
-						? store.mountEffect(effects[operation.node]!)
-						: store.subscribe(nodes[operation.node]!, () => {}),
+						? store.mountEffect(defined(effects[operation.node]))
+						: store.subscribe(nodeAt(operation.node), () => {}),
 				})
 				break
-			case 'unsubscribeOnChange': {
-				if (spec(operation.primitive).effect) break
-				const entry = {
-					node: operation.primitive,
-					values: [...current],
-					dispose: () => {},
-				}
-				entry.dispose = store.subscribe(nodes[operation.primitive]!, () => {
-					const self = subscriptions.indexOf(entry)
-					if (self < 0) {
-						violations.push(`notified after disposal ${label}`)
-						return
-					}
-					subscriptions.splice(self, 1)
-					entry.dispose()
-					if (subscriptions.length > 0)
-						subscriptions
-							.splice(operation.slot % subscriptions.length, 1)[0]!
-							.dispose()
-				})
-				subscriptions.push(entry)
+			case 'unsubscribeOnChange':
+				subscribeDisposingOnChange(operation, label)
 				break
-			}
 			case 'unsubscribe':
-				if (subscriptions.length > 0)
-					subscriptions
-						.splice(operation.slot % subscriptions.length, 1)[0]!
-						.dispose()
+				takeSlot(subscriptions, operation.slot)?.dispose()
 				break
 			case 'peek': {
 				const before = log.length
-				expect(store.peek(nodes[operation.node]!), report(label)).toBe(
+				expect(store.peek(nodeAt(operation.node)), report(label)).toBe(
 					value(operation.node),
 				)
 				expect(log.length, report('peek ran lifecycle callbacks')).toBe(before)
 				break
 			}
-			case 'yield':
-				await commit()
-				break
 		}
+	}
+	for (const [index, operation] of operations.entries()) {
+		const label = `step ${index} ${JSON.stringify(operation)}`
+		steps.push(label)
+		if (operation.type === 'yield') await commit()
+		else apply(operation, label)
 		check(operation.type === 'yield', label)
 	}
 	for (const { dispose } of subscriptions.splice(0)) dispose()

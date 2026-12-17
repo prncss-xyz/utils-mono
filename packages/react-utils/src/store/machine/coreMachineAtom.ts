@@ -68,6 +68,7 @@ export function coreMachineAtom<E, S, R = S>(
 	const factory: (value: S) => AtomSymbol<S, any> =
 		opts?.factory ?? primitiveAtom
 	const state = factory(fromInit(init))
+	const effect = opts?.effect
 	function advance(event: Tags<E> | Reset, last: S, read: Read, write: Write) {
 		const next = transition(event, last, read, write)
 		return isReset(next) ? fromInit(init) : next
@@ -88,9 +89,8 @@ export function coreMachineAtom<E, S, R = S>(
 		(read) => result(read(state), read),
 		(read, write, reset: Reset) => dispatch(read, write, reset),
 		{
-			onMount: opts?.effect
+			onMount: effect
 				? (_read, _write, mountEffect) => {
-						const effect = opts.effect!
 						let initialized = false
 						let active = true
 						let cleanup: void | (() => void)

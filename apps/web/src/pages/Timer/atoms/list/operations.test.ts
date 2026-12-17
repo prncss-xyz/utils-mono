@@ -1,4 +1,5 @@
 import { fc, test } from '@fast-check/vitest'
+import { invariant } from '@prncss-xyz/react-utils'
 import { expect } from 'vitest'
 
 import {
@@ -46,7 +47,8 @@ test.prop([stateArbitrary])(
 			expect(renamed.lists.other).toBe(other)
 		}
 		const listClone = cloneList({ list: 'target' }, state)
-		const copied = listClone.lists['2']!
+		const copied = listClone.lists['2']
+		invariant(copied)
 		expect(listClone.nextListId).toBe(3)
 		expect(listClone.nextItemId).toBe(nextItemId + items.length)
 		expect(copied.name).toBe('Target')
@@ -80,11 +82,12 @@ test.prop([stateArbitrary])(
 		expect(removeList({ list: 'target' }, onlyList)).toEqual(
 			clearList({ list: 'target' }, onlyList),
 		)
-		const source = items[index]!
+		const source = items[index]
+		invariant(source)
 		const cloned = clone({ source: source.id }, state)
 		expect(cloned.nextItemId).toBe(nextItemId + 1)
 		expect(cloned.lists.other).toBe(other)
-		expect(cloned.lists.target!.items[index + 1]).toEqual({
+		expect(cloned.lists.target?.items[index + 1]).toEqual({
 			...source,
 			id: String(nextItemId),
 		})
@@ -92,14 +95,15 @@ test.prop([stateArbitrary])(
 			remove({ target: String(nextItemId) }, { ...state, ...cloned }).lists,
 		).toEqual(state.lists)
 		const updated = update({ target: source.id, duration: 42 }, state)
-		expect(updated.lists.target!.items[index]!.duration).toBe(42)
+		expect(updated.lists.target?.items[index]?.duration).toBe(42)
 		expect(updated.lists.other).toBe(other)
 		const activated = activateItem({ target: source.id }, state)
-		expect(activated.lists.target!.active).toBe(source.id)
+		expect(activated.lists.target?.active).toBe(source.id)
 		expect(activated.lists.other).toBe(other)
 		const removed = remove({ target: source.id }, state)
 		expect(removed.lists.other).toBe(other)
-		const remaining = removed.lists.target!
+		const remaining = removed.lists.target
+		invariant(remaining)
 		expect(remaining.items.some(({ id }) => id === remaining.active)).toBe(true)
 		if (items.length === 1) {
 			expect(removed).toEqual(clearList({ list: 'target' }, state))
@@ -110,7 +114,7 @@ test.prop([stateArbitrary])(
 			)
 			expect(remaining.active).toBe(
 				active === source.id
-					? (items[index + 1] ?? items[index - 1])!.id
+					? (items[index + 1] ?? items[index - 1])?.id
 					: active,
 			)
 		}

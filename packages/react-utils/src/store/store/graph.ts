@@ -87,8 +87,13 @@ export function addMountedEdge(instance: Instance<any>, dep: Instance<any>) {
 
 export function removeMountedEdge(instance: Instance<any>, dep: Instance<any>) {
 	invariant(hasMountedDependency(instance, dep), 'mounted edge missing')
-	instance.mountedDeps!.delete(dep)
-	dep.mountedSubs!.delete(instance)
+	const { mountedDeps } = instance
+	// Stryker disable next-line CallExpression: the invariant above holds only when mountedDeps contains dep
+	invariant(mountedDeps)
+	// Stryker disable next-line CallExpression: addMountedEdge sets dep.mountedSubs with instance.mountedDeps, and both sides are removed together
+	invariant(dep.mountedSubs)
+	mountedDeps.delete(dep)
+	dep.mountedSubs.delete(instance)
 }
 
 /**
@@ -128,7 +133,9 @@ export function addOwner(child: Instance<any>, owner: Instance<any>) {
 export function releaseOwner(child: Instance<any>, owner: Instance<any>) {
 	const counts = child.owners
 	invariant(counts)
-	const references = counts.get(owner)!
+	const references = counts.get(owner)
+	// Stryker disable next-line CallExpression: each popped child was pushed together with addOwner(child, owner) in mountEffect, so owner always has a reference here
+	invariant(references)
 	// Stryker disable next-line ConditionalExpression: releaseChildren releases every reference of an owner in one loop, and no reader of owner references can run before it ends
 	if (references === 1) counts.delete(owner)
 	else counts.set(owner, references - 1)

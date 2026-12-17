@@ -7,7 +7,7 @@ import {
 	type AtomSymbol,
 	type Store,
 } from '.'
-import { flushMicrotask } from './utils.testing'
+import { defined, flushMicrotask } from './utils.testing'
 
 const depth = 12000
 
@@ -39,7 +39,7 @@ async function mountedChain(store: Store, events: number[]) {
 	const graph = cachedChain(store, events)
 	const disposers = graph.nodes.map((node) => store.subscribe(node, () => {}))
 	await flushMicrotask()
-	const unsubscribe = disposers.pop()!
+	const unsubscribe = defined(disposers.pop())
 	for (const dispose of disposers) dispose()
 	return { ...graph, unsubscribe }
 }

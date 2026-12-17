@@ -17,6 +17,7 @@ import remarkRehype from 'remark-rehype'
 import { type BundledTheme, createHighlighter } from 'shiki'
 import { unified } from 'unified'
 
+import { invariant } from '../functions'
 import { rehypeListDepth } from './listDepth'
 
 const svgDataUriPrefix = 'data:image/svg+xml,'
@@ -40,17 +41,16 @@ function rehypePrepareMermaidSvg(fontCss: string) {
 	}
 	return () => (tree: Node) => {
 		function visit(node: Node) {
+			const { properties } = node
 			if (
+				properties &&
 				node.type === 'element' &&
 				(node.tagName === 'img' || node.tagName === 'source')
 			) {
 				for (const property of ['src', 'srcset']) {
-					const value = node.properties?.[property]
+					const value = properties[property]
 					if (typeof value === 'string') {
-						node.properties![property] = prepareMermaidSvgDataUri(
-							value,
-							fontCss,
-						)
+						properties[property] = prepareMermaidSvgDataUri(value, fontCss)
 					}
 				}
 			}
@@ -65,7 +65,11 @@ const mermaidCodeBlockPattern =
 
 function getMermaidDiagramText(markdown: string) {
 	const diagrams = [...markdown.matchAll(mermaidCodeBlockPattern)].map(
-		(match) => match[2]!,
+		(match) => {
+			const diagram = match[2]
+			invariant(diagram !== undefined)
+			return diagram
+		},
 	)
 	if (!diagrams.length) return
 	return [...new Set(diagrams.join(''))].join('')
@@ -91,8 +95,9 @@ function rehypeSections() {
 		properties?: Record<string, unknown>
 		children?: Node[]
 	}
+	type Section = Node & { children: Node[] }
 	return (tree: Node) => {
-		let section: Node = {
+		let section: Section = {
 			type: 'element',
 			tagName: 'md-section',
 			properties: { index: 0 },
@@ -104,7 +109,7 @@ function rehypeSections() {
 			if (
 				child.type === 'element' &&
 				child.tagName === 'h2' &&
-				section.children!.length > 0
+				section.children.length > 0
 			) {
 				section = {
 					type: 'element',
@@ -114,7 +119,7 @@ function rehypeSections() {
 				}
 				children.push(section)
 			}
-			section.children!.push(child)
+			section.children.push(child)
 		}
 		tree.children = children
 	}

@@ -142,17 +142,22 @@ export class ScopeStore {
 			this.disposeStore()
 			return
 		}
-		for (const instance of tasks.mount) {
+		this.mountInstances(tasks.mount)
+		this.unmountInstances(tasks.unmount)
+	}
+	private mountInstances(instances: readonly ScopeInstance<any>[]) {
+		for (const instance of instances) {
 			if (instance.mountCount === 0 || instance.mounted) continue
 			// Mounted state is separate from cleanup: onMount may return nothing.
 			instance.mounted = true
 			instance.mountCleanup = instance.symbol.onMount?.(instance.value)
 		}
-		const pending = new Set(tasks.unmount)
-		for (const instance of tasks.unmount)
-			this.cleanupInstance(instance, pending)
+	}
+	private unmountInstances(instances: readonly ScopeInstance<any>[]) {
+		const pending = new Set(instances)
+		for (const instance of instances) this.cleanupInstance(instance, pending)
 		const removed = new Set<ScopeInstance<any>>()
-		for (const instance of tasks.unmount)
+		for (const instance of instances)
 			if (
 				instance.mountCount === 0 &&
 				instance.symbol.type === 'primitiveScope'

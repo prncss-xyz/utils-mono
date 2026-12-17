@@ -74,7 +74,9 @@ function tsrsBinary() {
 		.map((name) => join(dirname(tsrsDir), name))
 		.filter((dir) => existsSync(dir))
 	assert.equal(platforms.length, 1)
-	return join(platforms[0]!, 'tsrs')
+	const [platform] = platforms
+	assert.ok(platform)
+	return join(platform, 'tsrs')
 }
 
 function extractPublished(tarball: string) {

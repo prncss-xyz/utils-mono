@@ -64,7 +64,7 @@ function useResolvedAtom<V, Key, Args extends unknown[]>(
 ) {
 	const store = useStore()
 	return atom.type === 'family'
-		? store.resolve(atom, key!)
+		? store.resolve(atom, key as Key)
 		: store.resolve(atom)
 }
 
@@ -133,7 +133,9 @@ export function useSetAtom<V, Key, Args extends unknown[]>(
 			!Object.is(cached.key, key)
 		) {
 			const resolved =
-				atom.type === 'family' ? store.resolve(atom, key!) : store.resolve(atom)
+				atom.type === 'family'
+					? store.resolve(atom, key as Key)
+					: store.resolve(atom)
 			cached = { store, atom, key, resolved }
 			resolvedAtomRef.current = cached
 		}

@@ -4,6 +4,7 @@ export default {
 	workspaces: {
 		'.': {
 			entry: ['oxfmt.config.ts!'],
+			ignoreDependencies: ['@stylexjs/eslint-plugin'],
 		},
 		'apps/web': {
 			entry: ['index.html!'],
@@ -16,8 +17,8 @@ export default {
 				'src/oxlint/{core,max-file-length,react,stylex}.ts!',
 				'src/vite/invariant.ts!',
 				'scripts/**!',
+				'src/box/fixtures/*',
 			],
-			ignore: ['src/box/fixtures/*'],
 		},
 		'packages/react-utils': {
 			entry: [
@@ -39,5 +40,5 @@ export default {
 		css: (text: string) => [...text.matchAll(/(?<=@)import[^;]+/g)].join('\n'),
 	},
 	ignoreBinaries: ['typos'],
-	ignoreDependencies: ['@commitlint/cli'],
+	ignoreDependencies: ['@commitlint/cli', 'tsrs'],
 } satisfies KnipConfig

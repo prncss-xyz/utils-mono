@@ -13,6 +13,7 @@ import {
 	countOperations,
 	createOperationCounts,
 	createStore,
+	defined,
 	flushMicrotask,
 	layeredGraph,
 	stopCountingOperations,
@@ -191,7 +192,7 @@ scenario('conditional dependencies', (counts) => {
 	)
 	const conditional = derivedAtom((read) => {
 		counts.getters++
-		return read(branches[read(flag) ? 1 : 0]!)
+		return read(defined(branches[read(flag) ? 1 : 0]))
 	})
 	const dispose = store.subscribe(conditional, () => {
 		counts.subscribers++

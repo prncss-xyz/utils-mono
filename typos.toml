@@ -1,3 +1,6 @@
 [default.extend-words]
 # Name of the monorepo linting tool.
 sherif = "sherif"
+
+[default.extend-identifiers]
+IIFEs = "IIFEs"

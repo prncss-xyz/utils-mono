@@ -2,12 +2,12 @@
  * oxlint JS plugin enforcing a maximum file length, in UTF-16 code units.
  *
  * The core config loads it and enables `max-file-length/max-file-length` with
- * `{ utf16: 20000 }`. Elsewhere, load it through `jsPlugins` as
+ * `{ utf16: 7000 }`. Elsewhere, load it through `jsPlugins` as
  * `{ name: "max-file-length", specifier: "@prncss-xyz/config/oxlint/max-file-length" }`
- * and enable the rule, optionally with `{ utf16: number }` (default 20000).
+ * and enable the rule, optionally with `{ utf16: number }` (default 7000).
  */
 
-const DEFAULT_UTF16 = 20_000
+const DEFAULT_UTF16 = 7_000
 
 interface MaxFileLengthOptions {
 	readonly utf16?: number

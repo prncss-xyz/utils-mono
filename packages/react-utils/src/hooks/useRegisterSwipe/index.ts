@@ -1,6 +1,8 @@
 'use client'
 import { type TouchEvent, useRef } from 'react'
 
+import { invariant } from '../../functions'
+
 type Point = { x: number; y: number }
 
 export type Swipe = { axis: 'x' | 'y'; direction: -1 | 1 }
@@ -42,16 +44,16 @@ export function useRegisterSwipe({
 
 	return {
 		onTouchStart: (e: TouchEvent) => {
-			touchStart.current = {
-				x: e.targetTouches[0]!.clientX,
-				y: e.targetTouches[0]!.clientY,
-			}
+			const touch = e.targetTouches[0]
+			invariant(touch, 'A touch must start the gesture')
+			touchStart.current = { x: touch.clientX, y: touch.clientY }
 		},
 		onTouchEnd: (e: TouchEvent) => {
 			const start = touchStart.current
 			if (!start) return
 			touchStart.current = undefined
-			const touch = e.changedTouches[0]!
+			const touch = e.changedTouches[0]
+			invariant(touch, 'A touch must end the gesture')
 			const swipe = detectSwipe(
 				start,
 				{ x: touch.clientX, y: touch.clientY },

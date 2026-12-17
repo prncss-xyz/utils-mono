@@ -12,6 +12,7 @@ import { extname, join } from 'node:path'
 
 import sharp from 'sharp'
 
+import { invariant } from '../functions'
 import type { ResponsiveImage } from './responsiveImage'
 
 const transformVersion = 1
@@ -87,13 +88,22 @@ async function fileExists(filePath: string) {
 	}
 }
 
-function getOriginalExtension(remoteUrl: string, contentType?: string | null) {
-	if (contentType?.includes('jpeg')) return 'jpg'
-	if (contentType?.includes('png')) return 'png'
-	if (contentType?.includes('webp')) return 'webp'
-	if (contentType?.includes('gif')) return 'gif'
-	if (contentType?.includes('avif')) return 'avif'
+const contentTypeExtensions = [
+	['jpeg', 'jpg'],
+	['png', 'png'],
+	['webp', 'webp'],
+	['gif', 'gif'],
+	['avif', 'avif'],
+] as const
 
+function getOriginalExtension(remoteUrl: string, contentType?: string | null) {
+	const known = contentTypeExtensions.find(([fragment]) =>
+		contentType?.includes(fragment),
+	)
+	return known ? known[1] : getUrlExtension(remoteUrl)
+}
+
+function getUrlExtension(remoteUrl: string) {
 	try {
 		const extension = extname(new URL(remoteUrl).pathname).replace(/^\./, '')
 		return extension || 'bin'
@@ -292,7 +302,8 @@ export function createResponsiveImage({
 		await Promise.all(variants.map(emitVariant))
 		const defaultVariant = variants.find(
 			(variant) => variant.width === defaultWidth,
-		)!
+		)
+		invariant(defaultVariant, 'The default variant must exist')
 
 		return {
 			alt,

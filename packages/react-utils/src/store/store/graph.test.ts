@@ -19,7 +19,7 @@ import {
 	resetDependencies,
 } from './graph'
 import { getInstance } from './registry'
-import { createStubState } from './utils.testing'
+import { createStubState, defined, type Value } from './utils.testing'
 
 type Node = ReturnType<typeof instances>[number]
 
@@ -47,23 +47,28 @@ describe('mounted edges', () => {
 				function key(from: number, to: number) {
 					return `${from}>${to}`
 				}
-				for (const step of operations) {
+				function nodeAt(index: number) {
+					return defined(nodes[index])
+				}
+				function apply(step: Value<typeof operation>) {
 					if (step.type === 'add' && step.from !== step.to) {
 						if (!edges.has(key(step.from, step.to)))
-							addMountedEdge(nodes[step.from]!, nodes[step.to]!)
+							addMountedEdge(nodeAt(step.from), nodeAt(step.to))
 						edges.add(key(step.from, step.to))
 					} else if (step.type === 'remove') {
 						if (edges.has(key(step.from, step.to)))
-							removeMountedEdge(nodes[step.from]!, nodes[step.to]!)
+							removeMountedEdge(nodeAt(step.from), nodeAt(step.to))
 						edges.delete(key(step.from, step.to))
 					} else if (step.type === 'detach') {
-						const detached = new Set(detachMountedEdges(nodes[step.from]!))
+						const detached = new Set(detachMountedEdges(nodeAt(step.from)))
 						const expected = nodes.filter((_, to) =>
 							edges.has(key(step.from, to)),
 						)
 						expect(detached).toEqual(new Set(expected))
 						for (const to of nodes.keys()) edges.delete(key(step.from, to))
 					}
+				}
+				function checkEdges() {
 					for (const [from, node] of nodes.entries()) {
 						const deps = nodes.filter((_, to) => edges.has(key(from, to)))
 						const subs = nodes.filter((_, other) => edges.has(key(other, from)))
@@ -74,6 +79,10 @@ describe('mounted edges', () => {
 						for (const dep of nodes)
 							expect(hasMountedDependency(node, dep)).toBe(deps.includes(dep))
 					}
+				}
+				for (const step of operations) {
+					apply(step)
+					checkEdges()
 				}
 			}),
 			{ numRuns: 300 },

@@ -39,8 +39,8 @@ import { type Instance, type MountLifecycle } from './types'
  */
 export function retain<S>(state: StoreState, instance: Instance<S>) {
 	const stack = [retainInstance(state, instance)]
-	while (stack.length > 0) {
-		const next = stack[stack.length - 1]!.next()
+	for (let top = stack.at(-1); top; top = stack.at(-1)) {
+		const next = top.next()
 		if (next.done) stack.pop()
 		else stack.push(retainInstance(state, next.value))
 	}
@@ -89,8 +89,7 @@ export function release<S>(
 	holder?: Instance<any>,
 ) {
 	const stack = [{ instance, steps: releaseInstance(state, instance, holder) }]
-	while (stack.length > 0) {
-		const current = stack[stack.length - 1]!
+	for (let current = stack.at(-1); current; current = stack.at(-1)) {
 		const next = current.steps.next()
 		if (next.done) stack.pop()
 		else
@@ -110,11 +109,7 @@ function* releaseInstance(
 	const mayRetainAgain =
 		teardowns !== undefined &&
 		(holder !== undefined || hasQueuedWork(state, instance))
-	if (teardowns) {
-		if (holder) recordDroppedEdge(state, holder, instance)
-		else if (instance.mountCount === 1 && !hasQueuedWork(state, instance))
-			drainTeardowns(state)
-	}
+	if (teardowns) orderTeardown(state, instance, holder)
 	if (--instance.mountCount > 0) return
 	state.mountRevision++
 	const mountedDeps = detachMountedEdges(instance)
@@ -128,6 +123,16 @@ function* releaseInstance(
 	else yield* teardownInstance(state, instance)
 	if (instance.familyEntry) queueEviction(state, instance)
 	yield* mountedDeps
+}
+
+function orderTeardown(
+	state: StoreState,
+	instance: Instance<any>,
+	holder: Instance<any> | undefined,
+) {
+	if (holder) recordDroppedEdge(state, holder, instance)
+	else if (instance.mountCount === 1 && !hasQueuedWork(state, instance))
+		drainTeardowns(state)
 }
 
 function hasQueuedWork(state: StoreState, instance: Instance<any>) {
@@ -223,8 +228,12 @@ function isPendingTeardown(instance: Instance<any>) {
 function consumersFirst(roots: Instance<any>[], droppedEdges: Instance<any>[]) {
 	const dropped = new Map<Instance<any>, Instance<any>[]>()
 	for (let index = 0; index < droppedEdges.length; index += 2) {
-		const holder = droppedEdges[index]!
-		const instance = droppedEdges[index + 1]!
+		const holder = droppedEdges[index]
+		const instance = droppedEdges[index + 1]
+		// Stryker disable next-line CallExpression: droppedEdges only grows by push(holder, instance) in recordDroppedEdge, so an even index below its length holds an instance
+		invariant(holder)
+		// Stryker disable next-line CallExpression: droppedEdges only grows by push(holder, instance) in recordDroppedEdge, so its length is even and index + 1 holds an instance
+		invariant(instance)
 		const held = dropped.get(holder)
 		if (held) held.push(instance)
 		else dropped.set(holder, [instance])
@@ -242,8 +251,8 @@ function consumersFirst(roots: Instance<any>[], droppedEdges: Instance<any>[]) {
 	}
 	for (const root of roots) {
 		const stack = [visit(root)]
-		while (stack.length > 0) {
-			const next = stack[stack.length - 1]!.next()
+		for (let top = stack.at(-1); top; top = stack.at(-1)) {
+			const next = top.next()
 			if (next.done) stack.pop()
 			else stack.push(visit(next.value))
 		}
@@ -323,8 +332,8 @@ export function assertOwnershipEdge(
 ) {
 	const visited = new Set<Instance<any>>()
 	const stack: Iterator<Instance<any>>[] = [[owner][Symbol.iterator]()]
-	while (stack.length > 0) {
-		const next = stack[stack.length - 1]!.next()
+	for (let top = stack.at(-1); top; top = stack.at(-1)) {
+		const next = top.next()
 		if (next.done) {
 			stack.pop()
 			continue
@@ -343,8 +352,11 @@ export function releaseChildren(
 	owner: Instance<any>,
 	lifecycle: MountLifecycle,
 ) {
-	while (lifecycle.children.length > 0) {
-		const child = lifecycle.children.pop()!
+	for (
+		let child = lifecycle.children.pop();
+		child;
+		child = lifecycle.children.pop()
+	) {
 		releaseOwner(child, owner)
 		release(state, child, owner)
 	}
@@ -361,8 +373,11 @@ function* teardownInstance(state: StoreState, instance: Instance<any>) {
 	instance.mountLifecycle = undefined
 	if (!lifecycle) return
 	lifecycle.active = false
-	while (lifecycle.children.length > 0) {
-		const child = lifecycle.children.pop()!
+	for (
+		let child = lifecycle.children.pop();
+		child;
+		child = lifecycle.children.pop()
+	) {
 		releaseOwner(child, instance)
 		yield child
 	}
@@ -397,8 +412,8 @@ export function invalidate(source: Instance<any>) {
 		if (sub.freshness.type === 'clean') stack.push(sub)
 		sub.freshness = { type: 'dirty' }
 	}
-	while (stack.length > 0) {
-		for (const sub of consumers(stack.pop()!)) {
+	for (let current = stack.pop(); current; current = stack.pop()) {
+		for (const sub of consumers(current)) {
 			if (sub.symbol.type !== 'derived' || sub.freshness.type !== 'clean')
 				continue
 			sub.freshness = { type: 'check' }
@@ -457,8 +472,8 @@ function isFresh<S>(state: StoreState, instance: Instance<S>) {
 /** Settles a `check` instance, or an unmounted one not validated this epoch. */
 function revalidate<S>(state: StoreState, instance: Instance<S>) {
 	const stack = [validateDependencies(state, instance)]
-	while (stack.length > 0) {
-		const next = stack[stack.length - 1]!.next()
+	for (let top = stack.at(-1); top; top = stack.at(-1)) {
+		const next = top.next()
 		if (next.done) stack.pop()
 		else stack.push(validateDependencies(state, next.value))
 	}

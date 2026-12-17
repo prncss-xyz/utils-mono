@@ -1,4 +1,4 @@
-import { createStore, tag } from '@prncss-xyz/react-utils'
+import { createStore, invariant, tag } from '@prncss-xyz/react-utils'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import {
@@ -13,6 +13,12 @@ import {
 import { activeListAtom, allListAtom, allListEvents } from './list'
 import { timeAtom } from './time'
 import { runningAtom, timerAtom } from './timer'
+
+function storedList() {
+	const stored = localStorage.getItem('timer-list')
+	invariant(stored !== null)
+	return JSON.parse(stored)
+}
 
 beforeEach(() => {
 	const values = new Map<string, string>()
@@ -80,7 +86,7 @@ test('restores valid timers and persists machine updates and clears', async () =
 	expect(store.peek(allListAtom)).toEqual(saved)
 	store.send(allListEvents.clone, { source: '2' })
 	await Promise.resolve()
-	expect(JSON.parse(localStorage.getItem('timer-list')!)).toEqual({
+	expect(storedList()).toEqual({
 		...saved,
 		nextItemId: 4,
 		lists: {
@@ -94,7 +100,7 @@ test('restores valid timers and persists machine updates and clears', async () =
 	expect(createStore().peek(allListAtom)).toEqual(store.peek(allListAtom))
 	store.send(allListEvents.clearList, { list: '0' })
 	await Promise.resolve()
-	expect(JSON.parse(localStorage.getItem('timer-list')!)).toEqual({
+	expect(storedList()).toEqual({
 		nextItemId: 5,
 		nextListId: 1,
 		active: '0',
@@ -191,9 +197,7 @@ test('restores unnamed lists and persists renaming without changing timers', asy
 		store.send(allListEvents.renameList, { list: '0', name })
 		await Promise.resolve()
 		expect(store.peek(activeListAtom)).toEqual({ ...list, name })
-		expect(
-			JSON.parse(localStorage.getItem('timer-list')!).lists['0'].name,
-		).toBe(name)
+		expect(storedList().lists['0'].name).toBe(name)
 	}
 })
 
@@ -234,7 +238,7 @@ test('activating a list stops the timer and preserves elapsed time and list item
 	expect(store.peek(runningAtom)).toBe(false)
 	expect(store.peek(timerAtom)).toEqual(tag('idle', { elapsed: 1_000 }))
 	await Promise.resolve()
-	expect(JSON.parse(localStorage.getItem('timer-list')!).active).toBe('1')
+	expect(storedList().active).toBe('1')
 
 	store.send(runningAtom, true)
 	await Promise.resolve()
@@ -265,14 +269,14 @@ test.each([clearListAtom, removeListAtom])(
 		expect(store.peek(timerAtom)).toEqual(tag('idle', { elapsed: 0 }))
 		const state = store.peek(allListAtom)
 		expect(state.lists[state.active]).toBeDefined()
-		expect(state.lists['1']!.name).toBe('Tea')
+		expect(state.lists['1']?.name).toBe('Tea')
 		if (action === removeListAtom) {
 			expect(state.active).toBe('1')
 			expect(state.lists['0']).toBeUndefined()
 		} else {
 			expect(state.active).toBe('0')
-			expect(state.lists['0']!.items).toEqual([{ id: '2', duration: 0 }])
+			expect(state.lists['0']?.items).toEqual([{ id: '2', duration: 0 }])
 		}
-		expect(JSON.parse(localStorage.getItem('timer-list')!)).toEqual(state)
+		expect(storedList()).toEqual(state)
 	},
 )

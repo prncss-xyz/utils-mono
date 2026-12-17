@@ -3,7 +3,7 @@ import { getHeapStatistics } from 'node:v8'
 import { test } from 'vite-plus/test'
 
 import { atomFamily, derivedAtom, primitiveAtom } from '.'
-import { chain, createStore, flushMicrotask } from './utils.testing'
+import { chain, createStore, defined, flushMicrotask } from './utils.testing'
 
 /**
  * Allocation benchmark: bytes allocated per iteration for each workload, to
@@ -118,7 +118,7 @@ const workloads: Workload[] = [
 				derivedAtom((read) => read(root) * 2),
 			)
 			const conditional = derivedAtom((read) =>
-				read(branches[read(flag) ? 1 : 0]!),
+				read(defined(branches[read(flag) ? 1 : 0])),
 			)
 			store.subscribe(conditional, () => {})
 			return async (index) => {
@@ -185,9 +185,9 @@ async function bytesPerIteration(iteration: Iteration) {
 	}
 	samples.sort((a, b) => a - b)
 	return {
-		median: samples[Math.floor(samples.length / 2)]!,
-		min: samples[0]!,
-		max: samples[samples.length - 1]!,
+		median: defined(samples[Math.floor(samples.length / 2)]),
+		min: defined(samples[0]),
+		max: defined(samples[samples.length - 1]),
 	}
 }
 

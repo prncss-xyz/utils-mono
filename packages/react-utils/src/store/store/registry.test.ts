@@ -3,7 +3,7 @@ import { assert, describe, expect, it, vi } from 'vitest'
 
 import { atomFamily, primitiveAtom, TRANSIENT } from '../atoms'
 import { evict, getInstance } from './registry'
-import { createStubState } from './utils.testing'
+import { createStubState, takeSlot } from './utils.testing'
 
 describe('family resolution', () => {
 	const operation = fc.oneof(
@@ -55,11 +55,9 @@ describe('family resolution', () => {
 					let evicted = 0
 					for (const step of operations) {
 						if (step.type === 'evict') {
-							if (stored.length === 0) continue
-							const { instance } = stored.splice(
-								step.slot % stored.length,
-								1,
-							)[0]!
+							const taken = takeSlot(stored, step.slot)
+							if (!taken) continue
+							const { instance } = taken
 							evict(current, instance as never)
 							evicted++
 							continue
