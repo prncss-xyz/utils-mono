@@ -448,3 +448,45 @@ void test('gen-box generates a Box from a config typed by ./box', () => {
 		'box/Box.gen.tsx is up to date\n',
 	)
 })
+
+function fakeVp(lintReport: object) {
+	const bin = join(work, 'fake-vp')
+	writeFiles(bin, {
+		vp: `#!/bin/sh\n[ "$1" = fmt ] && exit 0\nprintf '%s' '${JSON.stringify(lintReport)}'\n`,
+	})
+	chmodSync(join(bin, 'vp'), 0o755)
+	return bin
+}
+
+void test('coach prints the guide shipped in the tarball', () => {
+	const bin = fakeVp({
+		diagnostics: [
+			{
+				code: 'typescript(no-explicit-any)',
+				filename: 'src/index.ts',
+				labels: [{ span: { column: 1, line: 2 } }],
+				message: 'Unexpected any.',
+				severity: 'error',
+			},
+		],
+	})
+	const run = spawnSync(
+		join(consumer, 'node_modules', '.bin', 'coach'),
+		['src/index.ts'],
+		{
+			cwd: consumer,
+			encoding: 'utf8',
+			env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+		},
+	)
+	const guide = readFileSync(
+		join(packageDir, 'src', 'coach', 'coaching', 'no-explicit-any.md'),
+		'utf8',
+	)
+	assert.equal(run.stderr, '')
+	assert.equal(
+		run.stdout,
+		`── no-explicit-any (1) ──\n${guide}\nsrc/index.ts:2:1: error typescript(no-explicit-any): Unexpected any.\n`,
+	)
+	assert.equal(run.status, 1)
+})

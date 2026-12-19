@@ -50,14 +50,42 @@ In production the message argument is no longer evaluated.
 
 ## Coaching lint
 
-`src/coach/check.ts` is a dependency-free script, run by Node's native type stripping, that wraps the lint step:
+`coach` formats and lints files, then prints each remaining diagnostic with a guide written for the AI agent that fixes the code:
 
 ```sh
-pnpm lint [paths]  # lint with fixes, then print coaching text
-vp fmt [paths]     # then format
+coach [paths]
 ```
 
-This is the blessed way to lint the repo. Lint goes first, so code changed by lint fixes also gets formatted. The script runs `vp lint --fix` once and prints every diagnostic exactly as `vp lint -f agent` does. For each rule that has a guide in `src/coach/coaching/<plugin>/<rule>.md`, it prints the guide once, under a header with the occurrence count, before the occurrences. It exits 1 if any diagnostic remains, warnings included, 2 if `vp` fails or prints something that is not JSON, and 0 otherwise. It does not format. The script and the guides are not published.
+It runs `vp` from the `PATH`, so install `vite-plus`, an optional peer dependency of this package, where you run it. With no paths it checks the working directory; with paths it checks only those. Paths that neither tool handles, such as images, are skipped without error, so `coach` can replace `vp check --fix` in a staged-file step:
+
+```ts [vite.config.ts]
+export default defineConfig({
+	staged: { '*': 'coach' },
+})
+```
+
+`coach` runs `vp fmt` on the paths, then each linter it knows, with fixes applied; today that is Oxlint, through `vp lint --fix`. It prints every remaining diagnostic as `file:line:column: severity code: message help: help`. Diagnostics that share a guide come first: the guide is printed once, under a header naming it with the occurrence count, above those diagnostics. Lint fixes are not formatted again.
+
+Exit status:
+
+- 0: no diagnostic remains.
+- 1: a diagnostic remains, warnings included.
+- 2: `vp fmt` failed, with its output printed, or a linter's output could not be read.
+
+In this repository, `pnpm lint [paths]` runs it from source.
+
+### Guides
+
+Guides live in `src/coach/coaching/<guide>.md`, one flat directory shipped with the package. A guide is named for the problem it addresses, not for any linter's rule code. Each linter has a mapper in `src/coach/` that holds a table from its codes to guide names; a code missing from the table gets no guide.
+
+To add a guide:
+
+1. Write `src/coach/coaching/<guide>.md`.
+2. Add the codes it covers to each linter's mapper table. For Oxlint, that is the table in `src/coach/oxlint.ts`, and the code is the `plugin(rule)` shown in the diagnostic, such as `eslint(no-unused-vars)`.
+
+Several codes, from one linter or several, may share a guide: `import(no-duplicates)` and `eslint(no-duplicate-imports)` both map to `no-duplicate-imports`. A test checks that every guide a table names exists and that every guide is named by some table.
+
+To support another linter, write a mapper implementing `Linter` from `src/coach/core.ts` and register it in `src/coach/linters.ts`.
 
 ## Attribution
 

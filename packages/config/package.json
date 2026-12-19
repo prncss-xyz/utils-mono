@@ -1,6 +1,6 @@
 {
 	"name": "@prncss-xyz/config",
-	"version": "0.7.0",
+	"version": "0.8.0",
 	"license": "MIT",
 	"repository": {
 		"type": "git",
@@ -8,6 +8,7 @@
 		"directory": "packages/config"
 	},
 	"bin": {
+		"coach": "./dist/coach/check.mjs",
 		"gen-box": "./dist/box/cli.mjs"
 	},
 	"files": [
@@ -53,6 +54,12 @@
 	"peerDependencies": {
 		"oxfmt": "^0",
 		"oxlint": "^1",
-		"tsrs": ">=7.1.0-beta.tsrs4"
+		"tsrs": ">=7.1.0-beta.tsrs4",
+		"vite-plus": "^1"
+	},
+	"peerDependenciesMeta": {
+		"vite-plus": {
+			"optional": true
+		}
 	}
 }

@@ -4,7 +4,7 @@ To write Storybook stories, always use Next Story Format (NSF).
 
 Code and reviews follow [CODING_STANDARDS.md](CODING_STANDARDS.md).
 
-Lint with `pnpm lint [paths]`, then format with `vp fmt [paths]`. `pnpm lint` fixes what it can in a single lint run and prints every remaining diagnostic, with coaching text for the rules that have a guide (see [packages/config/README.md](packages/config/README.md)). Lint goes first so that code changed by lint fixes also gets formatted.
+Lint with `pnpm lint [paths]`, then format with `vp fmt [paths]`. `pnpm lint` formats, then fixes what it can in a single lint run and prints every remaining diagnostic, with coaching text for the rules that have a guide (see [packages/config/README.md](packages/config/README.md)). The final `vp fmt` formats code changed by lint fixes.
 
 UI work in `apps/web` follows the Astryx rules in [apps/web/AGENTS.md](apps/web/AGENTS.md).
 
