@@ -1,56 +1,90 @@
-import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+
+import { describeFailure, exec, vitePlusPackage } from './spawn.ts'
 
 /**
  * A diagnostic in the shape `coach` works on, whatever linter reported it.
  * `guide` names the guide in the guides directory, without its `.md`
  * extension; diagnostics without one are printed without coaching text.
+ * `line` and `column` are both given or both absent: file-level and
+ * dependency issues have no position.
  */
 export type Diagnostic = Readonly<{
 	code?: string
-	column: number
+	column?: number
 	filename: string
 	guide?: string
 	help?: string
-	line: number
+	line?: number
 	message: string
 	severity: string
 }>
 
+/** What a linter's run produces: the diagnostics, or why it failed. */
+export type LinterResult =
+	| Readonly<{ diagnostics: readonly Diagnostic[] }>
+	| Readonly<{ failure: string }>
+
 /**
  * A linter run by `coach`. Its mapper owns everything specific to it: the
- * command, the format of its report and the syntax of its codes.
+ * commands it spawns, the format of their reports and the syntax of its codes.
  */
 export type Linter = Readonly<{
-	/**
-	 * The command, then its arguments, that lints `paths` (the working
-	 * directory when empty), applies the fixes it can and prints its report on
-	 * stdout.
-	 */
-	command: (paths: readonly string[]) => readonly [string, ...string[]]
 	/** Maps each code the linter reports to the name of its guide. */
 	guides: ReadonlyMap<string, string>
-	/** Turns the report into diagnostics; throws when it cannot read it. */
-	parse: (report: string) => Diagnostic[]
+	/**
+	 * The package that provides the linter: `coach` runs the linter only when
+	 * the consuming repo declares it.
+	 */
+	package: string
+	/**
+	 * Lints `paths` (the working directory when empty), applies the fixes it
+	 * can and returns its diagnostics, or the reason it failed.
+	 */
+	run: (paths: readonly string[]) => LinterResult
 }>
 
-function exec([command, ...args]: readonly [string, ...string[]]) {
-	return spawnSync(command, args, {
-		encoding: 'utf8',
-		maxBuffer: Infinity,
-		shell: process.platform === 'win32',
-	})
+const dependencyFields = [
+	'dependencies',
+	'devDependencies',
+	'optionalDependencies',
+	'peerDependencies',
+] as const
+
+function nearestManifest(directory: string): string | undefined {
+	const file = join(directory, 'package.json')
+	if (existsSync(file)) return file
+	const parent = dirname(directory)
+	return parent === directory ? undefined : nearestManifest(parent)
 }
 
-function fail({ error, stderr, stdout }: ReturnType<typeof exec>) {
-	process.stderr.write(`${error ?? ''}${stdout ?? ''}${stderr ?? ''}\n`)
+/**
+ * The names of the packages declared as dependencies, of any kind, by the
+ * `package.json` nearest to `directory`, at or above it. Empty when there is
+ * none.
+ */
+export function declaredPackages(directory: string): ReadonlySet<string> {
+	const file = nearestManifest(directory)
+	if (file === undefined) return new Set()
+	const manifest = JSON.parse(readFileSync(file, 'utf8')) as Partial<
+		Record<(typeof dependencyFields)[number], Record<string, string>>
+	>
+	return new Set(
+		dependencyFields.flatMap((field) => Object.keys(manifest[field] ?? {})),
+	)
+}
+
+function fail(message: string) {
+	process.stderr.write(`${message}\n`)
 	return 2
 }
 
 function format(diagnostic: Diagnostic) {
 	const { code, column, filename, help, line, message, severity } = diagnostic
-	const head = `${filename}:${line}:${column}: ${severity}`
+	const position =
+		line === undefined || column === undefined ? '' : `:${line}:${column}`
+	const head = `${filename}${position}: ${severity}`
 	const codePart = code === undefined ? '' : ` ${code}`
 	const helpPart = help === undefined ? '' : ` help: ${help}`
 	return `${head}${codePart}: ${message}${helpPart}`
@@ -86,30 +120,45 @@ export function report(diagnostics: readonly Diagnostic[], guides: string) {
 }
 
 /**
- * Formats `paths` with `vp fmt`, runs every linter on them, then prints the
- * report. Returns the exit status: 0 when clean, 1 when diagnostics remain, 2
- * when the formatter fails or a linter's report cannot be read.
+ * Runs the tools the consuming repo declares in `declared`, then prints the
+ * report. `vp fmt` runs on `paths` when `vite-plus` is declared, then each
+ * linter whose package is declared, in order, with its fixes applied. Tools
+ * that are not declared are skipped without a mention. Returns the exit
+ * status: 0 when clean, 1 when diagnostics remain, 2 when a tool fails or its
+ * report cannot be read, and 3 when no tool is declared.
  */
 export function coach(
 	paths: readonly string[],
 	linters: readonly Linter[],
 	guides: string,
+	declared: ReadonlySet<string>,
 ) {
-	const formatted = exec([
-		'vp',
-		'fmt',
-		'--no-error-on-unmatched-pattern',
-		...paths,
-	])
-	if (formatted.status !== 0) return fail(formatted)
+	const formats = declared.has(vitePlusPackage)
+	const active = linters.filter((linter) => declared.has(linter.package))
+	if (!formats && active.length === 0) {
+		const known = new Set([
+			vitePlusPackage,
+			...linters.map((linter) => linter.package),
+		])
+		process.stderr.write(
+			`coach: none of ${[...known].join(', ')} is declared in package.json\n`,
+		)
+		return 3
+	}
+	if (formats) {
+		const formatted = exec([
+			'vp',
+			'fmt',
+			'--no-error-on-unmatched-pattern',
+			...paths,
+		])
+		if (formatted.status !== 0) return fail(describeFailure(formatted))
+	}
 	const diagnostics: Diagnostic[] = []
-	for (const linter of linters) {
-		const run = exec(linter.command(paths))
-		try {
-			diagnostics.push(...linter.parse(run.stdout))
-		} catch {
-			return fail(run)
-		}
+	for (const linter of active) {
+		const result = linter.run(paths)
+		if ('failure' in result) return fail(result.failure)
+		diagnostics.push(...result.diagnostics)
 	}
 	const { status, text } = report(diagnostics, guides)
 	process.stdout.write(text)

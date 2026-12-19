@@ -478,6 +478,9 @@ importers:
       '@stylexjs/eslint-plugin':
         specifier: 'catalog:'
         version: 0.19.2
+      knip:
+        specifier: ^6
+        version: 6.44.0
       magic-string:
         specifier: 'catalog:'
         version: 1.4.5

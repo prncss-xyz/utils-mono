@@ -15,8 +15,6 @@
 		"preview": "pnpm run -r preview",
 		"pages:enable": "gh api --method POST repos/prncss-xyz/fe/pages -f build_type=workflow",
 		"tsc": "tsc -p tsconfig.config.json && pnpm run -r tsc",
-		"knip": "knip --cache --cache-location node_modules/.cache/knip",
-		"knip:prod": "knip --production --cache --cache-location node_modules/.cache/knip-prod",
 		"sherif": "sherif",
 		"typos": "typos",
 		"lint": "node packages/config/src/coach/check.ts",

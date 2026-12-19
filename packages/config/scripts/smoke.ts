@@ -458,7 +458,7 @@ function fakeVp(lintReport: object) {
 	return bin
 }
 
-void test('coach prints the guide shipped in the tarball', () => {
+void test('coach prints the guide shipped in the tarball, running only the tools its project declares', () => {
 	const bin = fakeVp({
 		diagnostics: [
 			{
@@ -470,11 +470,15 @@ void test('coach prints the guide shipped in the tarball', () => {
 			},
 		],
 	})
+	const project = join(work, 'coach-project')
+	writeFiles(project, {
+		'package.json': JSON.stringify({ devDependencies: { 'vite-plus': '^1' } }),
+	})
 	const run = spawnSync(
 		join(consumer, 'node_modules', '.bin', 'coach'),
 		['src/index.ts'],
 		{
-			cwd: consumer,
+			cwd: project,
 			encoding: 'utf8',
 			env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
 		},

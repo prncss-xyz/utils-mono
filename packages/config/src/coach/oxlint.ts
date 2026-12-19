@@ -1,4 +1,5 @@
 import type { Diagnostic, Linter } from './core.ts'
+import { describeFailure, exec, vitePlusPackage } from './spawn.ts'
 
 type OxlintDiagnostic = Readonly<{
 	code?: string
@@ -39,22 +40,38 @@ function toDiagnostic({
 }
 
 /**
+ * Maps the JSON report of `vp lint` to diagnostics; throws when it cannot read
+ * it.
+ *
+ * @internal
+ */
+export function parseOxlint(report: string): Diagnostic[] {
+	return (
+		JSON.parse(report) as { diagnostics: OxlintDiagnostic[] }
+	).diagnostics.map(toDiagnostic)
+}
+
+/**
  * Oxlint, run through `vp lint`. Its codes have the form `plugin(rule)`, as in
  * `eslint(no-unused-vars)`.
  */
 export const oxlint: Linter = {
-	command: (paths) => [
-		'vp',
-		'lint',
-		'--fix',
-		'-f',
-		'json',
-		'--no-error-on-unmatched-pattern',
-		...paths,
-	],
 	guides,
-	parse: (report) =>
-		(JSON.parse(report) as { diagnostics: OxlintDiagnostic[] }).diagnostics.map(
-			toDiagnostic,
-		),
+	package: vitePlusPackage,
+	run(paths) {
+		const run = exec([
+			'vp',
+			'lint',
+			'--fix',
+			'-f',
+			'json',
+			'--no-error-on-unmatched-pattern',
+			...paths,
+		])
+		try {
+			return { diagnostics: parseOxlint(run.stdout) }
+		} catch {
+			return { failure: describeFailure(run) }
+		}
+	},
 }

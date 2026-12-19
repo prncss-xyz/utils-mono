@@ -52,12 +52,16 @@
 		"vite-plus": "catalog:"
 	},
 	"peerDependencies": {
+		"knip": "^6",
 		"oxfmt": "^0",
 		"oxlint": "^1",
 		"tsrs": ">=7.1.0-beta.tsrs4",
 		"vite-plus": "^1"
 	},
 	"peerDependenciesMeta": {
+		"knip": {
+			"optional": true
+		},
 		"vite-plus": {
 			"optional": true
 		}

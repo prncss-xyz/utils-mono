@@ -20,31 +20,25 @@ export default defineConfig({
 	run: {
 		tasks: {
 			verify: {
+				command: 'vp run lint && vp run verify:checks',
+			},
+			'verify:checks': {
 				command: 'true',
 				dependsOn: [
 					'check',
 					'sherif',
 					'tsc',
 					'vp:test:changed',
-					'knip',
-					'knip:prod',
 					'build',
 					'smoke',
 				],
 			},
 			ci: {
+				command: 'vp run check && vp run lint && vp run ci:checks',
+			},
+			'ci:checks': {
 				command: 'true',
-				dependsOn: [
-					'check',
-					'sherif',
-					'typos',
-					'tsc',
-					'vp:test',
-					'knip',
-					'knip:prod',
-					'build',
-					'smoke',
-				],
+				dependsOn: ['sherif', 'typos', 'tsc', 'vp:test', 'build', 'smoke'],
 			},
 			smoke: {
 				command: 'node --test packages/config/scripts/smoke.ts',
