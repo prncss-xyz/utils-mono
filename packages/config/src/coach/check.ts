@@ -65,4 +65,4 @@ for (const item of diagnostics) {
 	if (!guided.has(ruleOf(item))) print(format(item))
 }
 if (diagnostics.length === 0) print('✅ fix and lint passed')
-process.exit(diagnostics.some(({ severity }) => severity === 'error') ? 1 : 0)
+process.exit(diagnostics.length === 0 ? 0 : 1)
