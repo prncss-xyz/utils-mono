@@ -13,3 +13,7 @@ In the store runtime (`packages/react-utils/src/store/store/`), do not handle ex
 ## Mutation testing the store runtime
 
 Read [docs/mutation-testing.md](docs/mutation-testing.md) when a task changes store runtime behavior, changes any test in `packages/react-utils`, changes mutation-testing configuration, or touches a Stryker suppression, and before running Stryker or quoting mutation results. It says whether a run is required.
+
+## Test concurrency
+
+The root `vp test` configuration caps workers at 2, including its nested Storybook project. This keeps full runs from starving store tests of CPU and hitting the default 5000 ms timeout. Keep both worker limits aligned: Vitest requires projects in the same execution group to use the same limit. Build `@prncss-xyz/react-utils` before a full run when its distribution files are absent.

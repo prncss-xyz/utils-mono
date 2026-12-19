@@ -104,6 +104,7 @@ export default defineConfig({
 						{
 							extends: './packages/react-utils/vite.config.ts',
 							...storybookTestProject,
+							test: { ...storybookTestProject.test, maxWorkers: 2 },
 						},
 					]
 				: []),
@@ -114,6 +115,7 @@ export default defineConfig({
 		},
 		globals: true,
 		passWithNoTests: true,
+		maxWorkers: 2,
 		pool: 'forks',
 	},
 })
