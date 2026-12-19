@@ -47,3 +47,21 @@ export default defineConfig({
 ```
 
 In production the message argument is no longer evaluated.
+
+## Coaching lint
+
+`src/coach/check.ts` is a dependency-free script, run by Node's native type stripping, that wraps the lint step:
+
+```sh
+pnpm lint [paths]  # lint with fixes, then print coaching text
+vp fmt [paths]     # then format
+```
+
+This is the blessed way to lint the repo. Lint goes first, so code changed by lint fixes also gets formatted. The script runs `vp lint --fix` once and prints every diagnostic exactly as `vp lint -f agent` does. For each rule that has a guide in `src/coach/coaching/<plugin>/<rule>.md`, it prints the guide once, under a header with the occurrence count, before the occurrences. It exits 1 if any error remains, 2 if `vp` fails or prints something that is not JSON, and 0 otherwise. It does not format. The script and the guides are not published.
+
+## Attribution
+
+The coaching lint builds on [habit-hooks](https://github.com/habit-hooks/habit-hooks):
+
+- The idea of printing coaching text alongside lint diagnostics comes from [habit-hooks](https://github.com/habit-hooks/habit-hooks).
+- The coaching guides in `src/coach/coaching/`.

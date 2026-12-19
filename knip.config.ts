@@ -13,6 +13,7 @@ export default {
 		'packages/config': {
 			entry: [
 				'src/box/{config,cli}.ts!',
+				'src/coach/check.ts!',
 				'src/oxfmt.ts!',
 				'src/oxlint/{core,max-file-length,react,stylex}.ts!',
 				'src/vite/invariant.ts!',
@@ -39,6 +40,6 @@ export default {
 	compilers: {
 		css: (text: string) => [...text.matchAll(/(?<=@)import[^;]+/g)].join('\n'),
 	},
-	ignoreBinaries: ['typos'],
+	ignoreBinaries: ['typos', 'vp'],
 	ignoreDependencies: ['@commitlint/cli', 'tsrs'],
 } satisfies KnipConfig

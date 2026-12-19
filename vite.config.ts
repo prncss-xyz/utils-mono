@@ -10,7 +10,10 @@ import {
 
 export default defineConfig({
 	staged: {
-		'*': 'vp check --fix',
+		'*': [
+			'node packages/config/src/coach/check.ts',
+			'vp fmt --write --no-error-on-unmatched-pattern',
+		],
 	},
 	fmt,
 	lint,

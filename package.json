@@ -19,6 +19,7 @@
 		"knip:prod": "knip --production --cache --cache-location node_modules/.cache/knip-prod",
 		"sherif": "sherif",
 		"typos": "typos",
+		"lint": "node packages/config/src/coach/check.ts",
 		"check": "vp check",
 		"test": "vp run vp:test",
 		"test:changed": "vp run vp:test:changed"
