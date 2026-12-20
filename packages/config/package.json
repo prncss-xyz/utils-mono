@@ -62,6 +62,15 @@
 		"knip": {
 			"optional": true
 		},
+		"oxfmt": {
+			"optional": true
+		},
+		"oxlint": {
+			"optional": true
+		},
+		"tsrs": {
+			"optional": true
+		},
 		"vite-plus": {
 			"optional": true
 		}
