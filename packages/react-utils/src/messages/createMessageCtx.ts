@@ -29,13 +29,11 @@ export function plural(opts?: Intl.PluralRulesOptions) {
 			choices: Partial<
 				Record<Intl.LDMLPluralRule | `=${number}` | '=NaN', T>
 			> & {
-				other: unknown
+				other: T
 			},
 		): T {
 			const rules = new Intl.PluralRules(locale, opts)
-			return (
-				choices[`=${n}`] ?? choices[rules.select(n)] ?? (choices.other as T)
-			)
+			return choices[`=${n}`] ?? choices[rules.select(n)] ?? choices.other
 		}
 	}
 }

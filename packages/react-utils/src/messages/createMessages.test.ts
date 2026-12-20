@@ -53,6 +53,17 @@ describe('createMessageCtx', () => {
 	it('falls back to the other choice', () => {
 		expect(getCtx('en').plural(1, { other: 'carrots' })).toBe('carrots')
 	})
+	it('infers the fallback choice type', () => {
+		expectTypeOf(
+			getCtx('en').plural(1, { other: 'carrots' }),
+		).toEqualTypeOf<string>()
+		expectTypeOf(getCtx('en').plural(1, { other: 2 })).toEqualTypeOf<number>()
+		expectTypeOf(
+			getCtx('en').plural<string | number>(1, { one: 'one', other: 2 }),
+		).toEqualTypeOf<string | number>()
+		// @ts-expect-error: The fallback must match the explicit choice type.
+		getCtx('en').plural<string>(1, { other: 2 })
+	})
 	it('passes options to the plural rules', () => {
 		const ordinal = plural({ type: 'ordinal' })('en')
 		expect(ordinal(2, { two: 'second', other: 'other' })).toBe('second')
