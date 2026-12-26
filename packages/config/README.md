@@ -151,7 +151,7 @@ Exit status:
 
 - 0: no diagnostic remains.
 - 1: a diagnostic remains, warnings included.
-- 2: a tool failed, with its output printed, or its report could not be read.
+- 2: a tool failed, its report could not be read, or coach encountered an error, with the reason printed to stderr.
 - 3: none of the tools is declared, so nothing was checked.
 
 In this repository, `pnpm lint [paths]` runs it from source, and is how knip and jscpd run: the `verify` task runs `lint` before its other tasks, and the `ci` task runs `check` first, so CI fails on committed code that is unformatted or has fixable lint errors, then `lint`, then its other tasks.

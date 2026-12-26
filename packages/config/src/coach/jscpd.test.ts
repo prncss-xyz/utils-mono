@@ -108,6 +108,24 @@ function duplicated(count: number, ...diagnostics: readonly string[]) {
 
 const clean = { status: 0, stderr: '', stdout: '✅ fix and lint passed\n' }
 
+describe('coach failures', () => {
+	test('reports an invalid package.json as a failure', () => {
+		const result = coach(project({ 'package.json': '{' }))
+		expect(result.status).toBe(2)
+		expect(result.stdout).toBe('')
+		expect(result.stderr).toMatch(/^coach: SyntaxError: .+\n$/)
+	})
+
+	test('reports a failure to create its temporary directory', () => {
+		const scanned = project({})
+		rmSync(scanned.temporary, { recursive: true })
+		const result = coach(scanned)
+		expect(result.status).toBe(2)
+		expect(result.stdout).toBe('')
+		expect(result.stderr).toContain('coach: Error: ENOENT:')
+	})
+})
+
 function failed(reason: string) {
 	return { status: 2, stderr: expect.stringContaining(reason), stdout: '' }
 }
