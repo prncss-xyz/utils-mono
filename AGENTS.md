@@ -4,7 +4,7 @@ To write Storybook stories, always use Next Story Format (NSF).
 
 Code and reviews follow [CODING_STANDARDS.md](CODING_STANDARDS.md).
 
-Lint with `pnpm lint [paths]`, then format with `vp fmt [paths]`. `pnpm lint` formats, then fixes what it can in a single lint run, then runs knip twice (as usual and with `--production`) over the whole project, and prints every remaining diagnostic, with coaching text for the rules that have a guide (see [packages/config/README.md](packages/config/README.md)). Knip runs only through `pnpm lint`. The final `vp fmt` formats code changed by lint fixes.
+Lint with `pnpm lint [paths]`, then format with `vp fmt [paths]`. `pnpm lint` formats, then fixes what it can in a single lint run, then runs knip twice (as usual and with `--production`) and jscpd over the whole project, and prints every remaining diagnostic, with coaching text for the rules that have a guide (see [packages/config/README.md](packages/config/README.md)). Knip and jscpd run only through `pnpm lint`. The final `vp fmt` formats code changed by lint fixes.
 
 Pack a package with `pnpm pack`: it resolves the `catalog:` dependency specs that `npm pack` copies into the tarball unresolved.
 

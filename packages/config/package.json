@@ -45,6 +45,7 @@
 		"@stylexjs/stylex": "catalog:",
 		"@types/node": "catalog:",
 		"bumpp": "catalog:",
+		"jscpd": "catalog:",
 		"oxfmt": "catalog:",
 		"oxlint": "catalog:",
 		"tsrs": "catalog:",
@@ -52,6 +53,7 @@
 		"vite-plus": "catalog:"
 	},
 	"peerDependencies": {
+		"jscpd": "^5.4.4",
 		"knip": "^6",
 		"oxfmt": "^0",
 		"oxlint": "^1",
@@ -59,6 +61,9 @@
 		"vite-plus": "^1"
 	},
 	"peerDependenciesMeta": {
+		"jscpd": {
+			"optional": true
+		},
 		"knip": {
 			"optional": true
 		},

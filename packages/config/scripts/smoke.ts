@@ -155,6 +155,7 @@ function writeConsumer(configTarball: string) {
 			type: 'module',
 			devDependencies: {
 				'@prncss-xyz/config': `file:${configTarball}`,
+				jscpd: devVersion('jscpd'),
 				oxfmt: devVersion('oxfmt'),
 				oxlint: devVersion('oxlint'),
 				tsrs: devVersion('tsrs'),
@@ -458,6 +459,27 @@ function fakeVp(lintReport: object) {
 	return bin
 }
 
+function coach(project: string, bin: string, ...paths: readonly string[]) {
+	const run = spawnSync(
+		join(consumer, 'node_modules', '.bin', 'coach'),
+		paths,
+		{
+			cwd: project,
+			encoding: 'utf8',
+			env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+		},
+	)
+	assert.equal(run.stderr, '')
+	return { status: run.status, stdout: run.stdout }
+}
+
+function sourceGuide(name: string) {
+	return readFileSync(
+		join(packageDir, 'src', 'coach', 'coaching', `${name}.md`),
+		'utf8',
+	)
+}
+
 void test('coach prints the guide shipped in the tarball, running only the tools its project declares', () => {
 	const bin = fakeVp({
 		diagnostics: [
@@ -474,23 +496,29 @@ void test('coach prints the guide shipped in the tarball, running only the tools
 	writeFiles(project, {
 		'package.json': JSON.stringify({ devDependencies: { 'vite-plus': '^1' } }),
 	})
-	const run = spawnSync(
-		join(consumer, 'node_modules', '.bin', 'coach'),
-		['src/index.ts'],
-		{
-			cwd: project,
-			encoding: 'utf8',
-			env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
-		},
+	assert.deepEqual(coach(project, bin, 'src/index.ts'), {
+		status: 1,
+		stdout: `── no-explicit-any (1) ──\n${sourceGuide('no-explicit-any')}\nsrc/index.ts:2:1: error typescript(no-explicit-any): Unexpected any.\n`,
+	})
+})
+
+void test('coach finds duplicated code in a project that declares only jscpd', () => {
+	const project = join(work, 'duplicated-project')
+	writeFiles(project, {
+		'package.json': JSON.stringify({ devDependencies: { jscpd: '^5' } }),
+		'src/first.ts': componentSource,
+		'src/second.ts': componentSource,
+	})
+	const { status, stdout } = coach(
+		project,
+		join(consumer, 'node_modules', '.bin'),
 	)
-	const guide = readFileSync(
-		join(packageDir, 'src', 'coach', 'coaching', 'no-explicit-any.md'),
-		'utf8',
+	assert.equal(status, 1)
+	assert.ok(
+		stdout.startsWith(
+			`── duplicated-code (1) ──\n${sourceGuide('duplicated-code')}\nsrc/first.ts:1:1: error duplicated-code: `,
+		),
+		stdout,
 	)
-	assert.equal(run.stderr, '')
-	assert.equal(
-		run.stdout,
-		`── no-explicit-any (1) ──\n${guide}\nsrc/index.ts:2:1: error typescript(no-explicit-any): Unexpected any.\n`,
-	)
-	assert.equal(run.status, 1)
+	assert.ok(stdout.includes(' is duplicated at src/second.ts:1:1-'), stdout)
 })

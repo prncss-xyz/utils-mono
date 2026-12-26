@@ -29,6 +29,7 @@
 		"@playwright/test": "catalog:",
 		"@vitest/browser-playwright": "catalog:",
 		"@vitest/coverage-v8": "catalog:",
+		"jscpd": "catalog:",
 		"knip": "catalog:",
 		"sherif": "catalog:",
 		"tsrs": "catalog:",

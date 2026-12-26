@@ -41,5 +41,5 @@ export default {
 		css: (text: string) => [...text.matchAll(/(?<=@)import[^;]+/g)].join('\n'),
 	},
 	ignoreBinaries: ['typos', 'vp'],
-	ignoreDependencies: ['@commitlint/cli', 'tsrs'],
+	ignoreDependencies: ['@commitlint/cli', 'jscpd', 'tsrs'],
 } satisfies KnipConfig
